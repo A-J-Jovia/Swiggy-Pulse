@@ -1,6 +1,7 @@
 import React, { useEffect, useState, useRef } from 'react';
 import { AlarmClock, Sparkles, ArrowRight, XCircle, Zap, Loader2, AlertTriangle } from 'lucide-react';
 import BottomSheet from '../layout/BottomSheet';
+import FoodImage from '../common/FoodImage';
 import { usePulse } from '../../context/PulseContext';
 import { PILOT_THRESHOLDS } from '../../data/campusConfig';
 import { mcpEngine } from '../../services/mcpEngine';
@@ -239,7 +240,11 @@ export default function DeadlineScreenSheet({ payload, onClose }) {
                 </div>
                 {match?.item && (
                   <div className="mt-1 flex items-center gap-2">
-                    <span className="text-xl">{match.item.emoji}</span>
+                    <FoodImage
+                      src={match.item.imageUrl}
+                      alt={match.item.name}
+                      className="w-9 h-9 rounded-lg shrink-0"
+                    />
                     <div className="min-w-0">
                       <div className="text-[11.5px] font-bold text-swiggy-charcoal truncate">
                         {match.item.name} (₹{match.item.price})

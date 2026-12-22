@@ -14,7 +14,7 @@ export const TRANSIT_STOPS = [
       [12.8828, 80.0935],
       [12.8914, 80.0815]
     ],
-    suggestedItemIds: ['item-paneer-kathi', 'item-cold-coffee']
+    suggestedItemIds: ['item-paneer-tikka-wrap', 'item-cold-coffee']
   },
   {
     id: 'stop-bus-kelambakkam',
@@ -48,6 +48,6 @@ export const TRANSIT_STOPS = [
       [12.8419, 80.1511],
       [12.8406, 80.1534]
     ],
-    suggestedItemIds: ['item-bun-maska', 'item-idli-podi']
+    suggestedItemIds: ['item-ginger-chai-bun', 'item-podi-idlis']
   }
 ];

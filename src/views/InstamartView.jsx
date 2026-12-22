@@ -3,6 +3,8 @@ import { Zap, Search, ShieldCheck } from 'lucide-react';
 import { usePulse } from '../context/PulseContext';
 import { mcpEngine } from '../services/mcpEngine';
 import SwiggyAddButton, { FssaiBadge } from '../components/common/SwiggyAddButton';
+import FoodImage from '../components/common/FoodImage';
+import MessGapCopilot from '../components/features/MessGapCopilot';
 
 const CATEGORIES = ['All', 'Study Fuel', 'Mess Sides', 'Hydration', 'Late-Night Crunch'];
 
@@ -26,19 +28,24 @@ export default function InstamartView() {
     <div className="space-y-4 pb-6">
       {/* Instamart header card */}
       <div className="rounded-2xl bg-gradient-to-r from-[#60B246] to-[#3B8226] text-white p-3.5 shadow-swiggy-card">
-        <div className="flex items-center justify-between">
+        <div className="flex items-center justify-between gap-3">
           <div>
             <div className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-white/20 text-[9.5px] font-bold uppercase tracking-wider">
               <Zap className="w-3 h-3 fill-white" /> 11 Mins · Swiggy Instamart
             </div>
-            <h2 className="font-display font-extrabold text-[16px] mt-1">Study Fuel & Mess Add-Ons</h2>
+            <h2 className="font-display font-extrabold text-[16px] mt-1">Study Fuel &amp; Mess Add-Ons</h2>
             <p className="text-[10.5px] text-white/90 mt-0.5">
               Pooled with <strong>{selectedPod?.blockName || 'Focus-Pod'}</strong> — bypasses ₹199 min cart!
             </p>
           </div>
-          <span className="text-3xl">⚡</span>
+          <div className="w-11 h-11 rounded-2xl bg-white/15 flex items-center justify-center shrink-0">
+            <Zap className="w-6 h-6 text-white fill-white" />
+          </div>
         </div>
       </div>
+
+      {/* Mess-Gap Copilot (Food + Instamart pooling inside Hostel Pod) */}
+      <MessGapCopilot />
 
       {/* Search */}
       <div className="flex items-center gap-2 bg-swiggy-surface rounded-xl px-3 py-2">
@@ -78,9 +85,9 @@ export default function InstamartView() {
             key={prod.id}
             className="rounded-2xl border border-swiggy-surface bg-swiggy-white shadow-swiggy-card overflow-hidden flex flex-col"
           >
-            <div className={`relative h-24 bg-gradient-to-br ${prod.bgClass} flex items-center justify-center`}>
-              <span className="text-4xl">{prod.emoji}</span>
-              <span className="absolute top-2 left-2 px-1.5 py-0.5 rounded bg-white/90 text-swiggy-green text-[9px] font-bold">
+            <div className="relative h-28 overflow-hidden">
+              <FoodImage src={prod.imageUrl} alt={prod.name} className="w-full h-full" />
+              <span className="absolute top-2 left-2 px-1.5 py-0.5 rounded bg-white/95 text-swiggy-green text-[9px] font-bold shadow-sm">
                 {prod.tag}
               </span>
             </div>

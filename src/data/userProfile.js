@@ -13,10 +13,10 @@ export const DEFAULT_USER_PROFILE = {
   messVoucherAmount: 0, // Becomes 30 when mess skipped ≥ 3h ahead
   preAuthDropSpot: 'Main Highway Gate Rack #3',
   tasteMemoryDishes: [
-    { itemId: 'item-chicken-fried-rice', name: 'Chicken Fried Rice', ordersCount: 16, price: 119 },
-    { itemId: 'item-cold-coffee', name: 'Zero-Sugar Cold Coffee', ordersCount: 14, price: 75 },
-    { itemId: 'item-paneer-kathi', name: 'Charred Paneer Kathi Roll', ordersCount: 11, price: 89 },
-    { itemId: 'item-idli-podi', name: 'Ghee Podi Button Idlis (6 pcs)', ordersCount: 8, price: 69 }
+    { itemId: 'item-chicken-fried-rice', name: 'Chicken Fried Rice', ordersCount: 16, price: 135 },
+    { itemId: 'item-cold-coffee', name: 'Cold Coffee Bottled', ordersCount: 14, price: 89 },
+    { itemId: 'item-paneer-tikka-wrap', name: 'Masala Paneer Tikka Wrap', ordersCount: 11, price: 129 },
+    { itemId: 'item-podi-idlis', name: 'Ghee Podi Mini Idlis', ordersCount: 8, price: 79 }
   ],
   language: 'en'
 };

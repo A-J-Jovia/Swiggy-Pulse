@@ -5,7 +5,6 @@ import MobileFrame from './components/layout/MobileFrame';
 import SwiggyHeader from './components/layout/SwiggyHeader';
 import BottomNav from './components/layout/BottomNav';
 import StickyCartBar from './components/layout/StickyCartBar';
-import DesktopSidebar from './components/layout/DesktopSidebar';
 import McpInspectorPanel from './components/inspector/McpInspectorPanel';
 import HomeView from './views/HomeView';
 import InstamartView from './views/InstamartView';
@@ -19,6 +18,7 @@ import MessQrSheet from './components/sheets/MessQrSheet';
 import PhotoDropSheet from './components/sheets/PhotoDropSheet';
 import GateMapSheet from './components/sheets/GateMapSheet';
 import ZeroUploadIdSheet from './components/sheets/ZeroUploadIdSheet';
+import RestaurantMenuSheet from './components/sheets/RestaurantMenuSheet';
 
 function PulseWorkspace() {
   const { activeTab, activeSheet, setActiveSheet, inspectorOpen, setInspectorOpen } = usePulse();
@@ -57,6 +57,8 @@ function PulseWorkspace() {
         return <GateMapSheet onClose={close} />;
       case 'id-verify':
         return <ZeroUploadIdSheet onClose={close} />;
+      case 'restaurant-menu':
+        return <RestaurantMenuSheet restaurant={activeSheet.payload?.restaurant} onClose={close} />;
       default:
         return null;
     }
@@ -69,16 +71,13 @@ function PulseWorkspace() {
         <SwiggyHeader />
 
         <div className="flex-1 flex min-w-0">
-          {/* Main scrollable multi-column feed */}
-          <main className="flex-1 min-w-0 bg-swiggy-surface/50 px-4 lg:px-6 py-4 lg:py-5">
-            <div className="w-full max-w-[1160px] mx-auto">{renderView()}</div>
+          {/* Main scrollable spacious Swiggy feed */}
+          <main className="flex-1 min-w-0 bg-swiggy-surface/40 px-4 lg:px-7 py-5 lg:py-6 pb-24">
+            <div className="w-full max-w-[1140px] mx-auto">{renderView()}</div>
           </main>
-
-          {/* Right-hand sticky Cart & Active Focus-Pod sidebar (desktop) */}
-          <DesktopSidebar />
         </div>
 
-        {/* Mobile/tablet sticky cart bar + bottom nav */}
+        {/* Floating Swiggy Green Sticky Cart Bar (visible on all screen sizes when cart > 0) */}
         <StickyCartBar />
         <BottomNav />
       </MobileFrame>

@@ -9,7 +9,8 @@ import {
   Users,
   Camera,
   Sparkles,
-  Trash2
+  Trash2,
+  ShoppingCart
 } from 'lucide-react';
 import BottomSheet from '../layout/BottomSheet';
 import { usePulse } from '../../context/PulseContext';
@@ -66,8 +67,10 @@ export default function CartCheckoutSheet({ onClose }) {
       maxHeight="max-h-[90%]"
     >
       {cart.length === 0 ? (
-        <div className="py-10 text-center space-y-2">
-          <div className="text-4xl">🛒</div>
+        <div className="py-10 text-center space-y-2 flex flex-col items-center">
+          <div className="w-12 h-12 rounded-2xl bg-swiggy-surface text-swiggy-orange flex items-center justify-center">
+            <ShoppingCart className="w-6 h-6" />
+          </div>
           <p className="font-display font-bold text-[14px] text-swiggy-charcoal">Your campus cart is empty</p>
           <p className="text-[11.5px] text-swiggy-slate">
             Add a Flash-Stash bag, Dorm-Ready meal, or Instamart fuel item to begin.

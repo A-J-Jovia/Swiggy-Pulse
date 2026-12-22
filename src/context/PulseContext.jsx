@@ -4,7 +4,13 @@ import {
   PILOT_THRESHOLDS,
   CAMPUS_INFO
 } from '../data/campusConfig';
-import { FLASH_STASH_BAGS, MENU_ITEMS, INSTAMART_PRODUCTS } from '../data/menuCatalog';
+import {
+  FLASH_STASH_BAGS,
+  MENU_ITEMS,
+  INSTAMART_PRODUCTS,
+  INITIAL_CAMPUS_REVIEWS,
+  RESTAURANTS
+} from '../data/menuCatalog';
 import { INITIAL_PODS } from '../data/activePods';
 import { DEFAULT_USER_PROFILE } from '../data/userProfile';
 import { TRANSIT_STOPS } from '../data/transitStops';
@@ -47,6 +53,8 @@ export function PulseProvider({ children }) {
   const [orders, setOrders] = useState(() => persisted?.orders || []);
   const [tableBookings, setTableBookings] = useState(() => persisted?.tableBookings || []);
   const [rsvpEventIds, setRsvpEventIds] = useState(() => persisted?.rsvpEventIds || []);
+  const [campusReviews, setCampusReviews] = useState(() => persisted?.campusReviews || INITIAL_CAMPUS_REVIEWS);
+  const [restaurantStats, setRestaurantStats] = useState(() => persisted?.restaurantStats || {});
   const [paymentRail, setPaymentRail] = useState(persisted?.paymentRail || 'wallet-lock'); // wallet-lock | card-hold | upi-pod-lock
   const [simulateNoRealSwitch, setSimulateNoRealSwitch] = useState(false);
   const [simulatePriceChange, setSimulatePriceChange] = useState(false);
@@ -200,9 +208,11 @@ export function PulseProvider({ children }) {
       orders,
       tableBookings,
       rsvpEventIds,
+      campusReviews,
+      restaurantStats,
       paymentRail
     });
-  }, [contextMode, clockPresetId, user, pods, selectedPodId, flashStashBags, cart, orders, tableBookings, rsvpEventIds, paymentRail]);
+  }, [contextMode, clockPresetId, user, pods, selectedPodId, flashStashBags, cart, orders, tableBookings, rsvpEventIds, campusReviews, restaurantStats, paymentRail]);
 
   // Cross-tab BroadcastChannel + localStorage live sync (Focus-Pods & Flash-Stash stock)
   useEffect(() => {
@@ -356,8 +366,9 @@ export function PulseProvider({ children }) {
           price: PILOT_THRESHOLDS.gravyGuardKitPrice,
           isVeg: true,
           isGravyKit: true,
-          emoji: '🥣',
-          dormReadyTags: ['single-sitting']
+          dormReadyTags: ['single-sitting'],
+          imageUrl:
+            'https://images.unsplash.com/photo-1610701596007-11502861dcfa?auto=format&fit=crop&w=400&q=80'
         };
         commitAddToCart(kit, { source: 'food' });
         showToast(`Added ${item.name} + Gravy Guard Kit`, 'green');
@@ -494,6 +505,153 @@ export function PulseProvider({ children }) {
     },
     [appendLogs, showToast]
   );
+
+  // Submit 1-tap dish rating (updates Taste Memory, campus reviews & speciality reorder score)
+  const submitDishRating = useCallback(
+    ({ restaurantId, dish, rating = 5, verdict = 'loved', comment = '', orderId = null }) => {
+      if (!dish) return;
+      const safeRating = Math.min(5, Math.max(1, Number(rating) || 5));
+      const cleanComment = (comment || '').trim();
+      const targetRestId = restaurantId || dish.restaurantId || RESTAURANTS[0].id;
+
+      // 1. Update personal Taste Memory
+      setUser((prev) => {
+        const list = [...(prev.tasteMemoryDishes || [])];
+        const idx = list.findIndex((d) => d.itemId === dish.id);
+        const deltaCount = verdict === 'loved' ? 1 : 0;
+        if (idx >= 0) {
+          list[idx] = {
+            ...list[idx],
+            ordersCount: list[idx].ordersCount + deltaCount,
+            lastRating: safeRating,
+            lastVerdict: verdict
+          };
+        } else {
+          list.unshift({
+            itemId: dish.id,
+            name: dish.name,
+            ordersCount: verdict === 'loved' ? 1 : 0,
+            price: dish.price || 99,
+            lastRating: safeRating,
+            lastVerdict: verdict
+          });
+        }
+        return {
+          ...prev,
+          tasteMemoryDishes: list.sort((a, b) => (b.ordersCount || 0) - (a.ordersCount || 0))
+        };
+      });
+
+      // 2. Append to restaurant's What's Good Here verified campus reviews
+      const newReview = {
+        id: `rev-${Date.now().toString(36)}`,
+        reviewer: `${user.name.split(' ')[0]} · Block A`,
+        dishId: dish.id,
+        dishName: dish.name,
+        rating: safeRating,
+        verdict,
+        comment:
+          cleanComment ||
+          (verdict === 'loved'
+            ? `Rated ${safeRating}/5 stars — would reorder in next pod.`
+            : `Rated ${safeRating}/5 stars — flagged as Meh for Taste Memory.`)
+      };
+      setCampusReviews((prev) => ({
+        ...prev,
+        [targetRestId]: [newReview, ...(prev[targetRestId] || [])].slice(0, 8)
+      }));
+
+      // 3. Update restaurant Campus Speciality reorder % live
+      setRestaurantStats((prev) => {
+        const baseRest = RESTAURANTS.find((r) => r.id === targetRestId);
+        const curPct = prev[targetRestId]?.reorderPct ?? baseRest?.reorderPct ?? 90;
+        const nextPct =
+          verdict === 'loved'
+            ? Math.min(99, curPct + 1)
+            : Math.max(70, curPct - 1);
+        return {
+          ...prev,
+          [targetRestId]: {
+            reorderPct: nextPct,
+            specialityName:
+              verdict === 'loved' && safeRating >= 4
+                ? dish.name
+                : prev[targetRestId]?.specialityName ?? baseRest?.specialityName
+          }
+        };
+      });
+
+      // 4. Mark order rated if submitted from PodsTrackerView
+      if (orderId) {
+        setOrders((prev) =>
+          prev.map((o) =>
+            o.id === orderId ? { ...o, rated: true, userRating: safeRating, userVerdict: verdict } : o
+          )
+        );
+      }
+
+      // 5. Log [PULSE-LOCAL] taste_memory_updated
+      appendLogs(
+        mcpEngine.customLocalEvent({
+          tool: 'taste_memory_updated',
+          note: `Rated "${dish.name}" ${safeRating}★ (${verdict === 'loved' ? 'Loved' : 'Meh'}) — updated Campus Speciality`,
+          request: {
+            restaurant_id: targetRestId,
+            dish_id: dish.id,
+            rating: safeRating,
+            verdict,
+            order_id: orderId
+          },
+          response: {
+            taste_memory_updated: true,
+            campus_review_added: true,
+            reorder_score_recomputed: true
+          }
+        })
+      );
+
+      showToast(
+        verdict === 'loved'
+          ? `Saved ${safeRating}★ Loved review for ${dish.name}`
+          : `Saved ${safeRating}★ feedback for ${dish.name}`,
+        verdict === 'loved' ? 'green' : 'orange'
+      );
+    },
+    [appendLogs, showToast, user.name]
+  );
+
+  // Flush QUEUED_OFFLINE orders cleanly when Dead-Zone / Offline mode is turned back OFF
+  const setOfflineQueuedWithFlush = useCallback(
+    (nextVal) => {
+      setOfflineQueued(nextVal);
+      if (!nextVal) {
+        const queuedOrders = orders.filter((o) => o.status === 'QUEUED_OFFLINE');
+        if (queuedOrders.length > 0) {
+          setOrders((prev) =>
+            prev.map((o) => (o.status === 'QUEUED_OFFLINE' ? { ...o, status: 'PREPARING' } : o))
+          );
+          appendLogs(
+            mcpEngine.customLocalEvent({
+              tool: 'offline_queue_synced',
+              note: `Synced ${queuedOrders.length} offline queued order(s) to PREPARING`,
+              request: { order_ids: queuedOrders.map((o) => o.id) },
+              response: { synced_count: queuedOrders.length, new_status: 'PREPARING' }
+            })
+          );
+          showToast(`Signal restored — ${queuedOrders.length} queued order(s) synced!`, 'green');
+        } else {
+          showToast('Dead-Zone mode OFF · online sync active', 'green');
+        }
+      } else {
+        showToast('Dead-Zone mode ON · orders will queue offline', 'orange');
+      }
+    },
+    [appendLogs, orders, showToast]
+  );
+
+  const openRestaurantMenu = useCallback((restaurant) => {
+    setActiveSheet({ type: 'restaurant-menu', payload: { restaurant } });
+  }, []);
 
   // Toggle RSVP for Swiggy Scenes events (persisted locally)
   const toggleSceneRsvp = useCallback(
@@ -795,6 +953,8 @@ export function PulseProvider({ children }) {
     setOrders([]);
     setTableBookings([]);
     setRsvpEventIds([]);
+    setCampusReviews(INITIAL_CAMPUS_REVIEWS);
+    setRestaurantStats({});
     setPaymentRail('wallet-lock');
     setSimulateNoRealSwitch(false);
     setSimulatePriceChange(false);
@@ -918,7 +1078,11 @@ export function PulseProvider({ children }) {
     photoDropProof,
     setPhotoDropProof,
     offlineQueued,
-    setOfflineQueued,
+    setOfflineQueued: setOfflineQueuedWithFlush,
+    campusReviews,
+    restaurantStats,
+    submitDishRating,
+    openRestaurantMenu,
     mcpAuth,
     connectSwiggyOAuth,
     disconnectSwiggyMcp,

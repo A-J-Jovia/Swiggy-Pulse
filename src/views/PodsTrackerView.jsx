@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useState } from 'react';
 import {
   Users,
   Timer,
@@ -7,7 +7,10 @@ import {
   Camera,
   CheckCircle2,
   MapPin,
-  Lock
+  Lock,
+  Star,
+  ThumbsUp,
+  ThumbsDown
 } from 'lucide-react';
 import { usePulse } from '../context/PulseContext';
 
@@ -25,8 +28,11 @@ export default function PodsTrackerView() {
     simulatePeerJoinPod,
     orders,
     setActiveSheet,
-    photoDropProof
+    photoDropProof,
+    submitDishRating
   } = usePulse();
+
+  const [orderRatings, setOrderRatings] = useState({});
 
   return (
     <div className="space-y-5 pb-6">
@@ -86,6 +92,84 @@ export default function PodsTrackerView() {
               <div className="text-[10.5px] text-swiggy-charcoal/85">
                 {order.items.map((i) => `${i.qty}× ${i.name}`).join(', ')}
               </div>
+
+              {/* Post-Order 1-Tap Rating Strip (updates Taste Memory & Campus Reviews) */}
+              {order.rated ? (
+                <div className="rounded-xl bg-white/80 border border-swiggy-green/30 px-2.5 py-1.5 flex items-center gap-1.5 text-[10.5px] font-semibold text-swiggy-green">
+                  <CheckCircle2 className="w-3.5 h-3.5" />
+                  Rated {order.userRating || 5}★ ({order.userVerdict === 'meh' ? 'Meh' : 'Loved'}) — Taste Memory updated
+                </div>
+              ) : (
+                <div className="rounded-xl bg-white border border-swiggy-charcoal/10 p-2.5 space-y-2">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <span className="text-[10.5px] font-display font-bold text-swiggy-charcoal">
+                      Rate {order.items[0]?.name || 'this dish'}
+                    </span>
+                    <div className="flex items-center gap-0.5">
+                      {[1, 2, 3, 4, 5].map((n) => {
+                        const cur = orderRatings[order.id]?.stars || 0;
+                        return (
+                          <button
+                            key={n}
+                            type="button"
+                            onClick={() =>
+                              setOrderRatings((prev) => ({
+                                ...prev,
+                                [order.id]: { ...(prev[order.id] || { verdict: 'loved' }), stars: n }
+                              }))
+                            }
+                            aria-label={`Rate ${n} stars`}
+                            className="p-0.5"
+                          >
+                            <Star
+                              className={`w-4 h-4 ${
+                                n <= cur
+                                  ? 'text-swiggy-orange fill-swiggy-orange'
+                                  : 'text-swiggy-charcoal/25'
+                              }`}
+                            />
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+                  <div className="flex items-center gap-1.5">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        const stars = orderRatings[order.id]?.stars || 5;
+                        submitDishRating({
+                          restaurantId: order.items[0]?.restaurantId,
+                          dish: order.items[0],
+                          rating: stars,
+                          verdict: 'loved',
+                          orderId: order.id
+                        });
+                      }}
+                      className="flex-1 py-1.5 rounded-lg bg-swiggy-green hover:bg-[#4e9738] text-white text-[10.5px] font-bold flex items-center justify-center gap-1"
+                    >
+                      <ThumbsUp className="w-3 h-3" /> Loved
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        const stars = orderRatings[order.id]?.stars || 3;
+                        submitDishRating({
+                          restaurantId: order.items[0]?.restaurantId,
+                          dish: order.items[0],
+                          rating: stars,
+                          verdict: 'meh',
+                          orderId: order.id
+                        });
+                      }}
+                      className="flex-1 py-1.5 rounded-lg bg-swiggy-surface hover:bg-amber-100 text-swiggy-charcoal text-[10.5px] font-bold flex items-center justify-center gap-1"
+                    >
+                      <ThumbsDown className="w-3 h-3" /> Meh
+                    </button>
+                  </div>
+                </div>
+              )}
+
               {(order.proofUrl || photoDropProof?.dataUrl) && (
                 <img
                   src={order.proofUrl || photoDropProof?.dataUrl}

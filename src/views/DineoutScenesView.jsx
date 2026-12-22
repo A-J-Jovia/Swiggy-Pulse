@@ -3,6 +3,7 @@ import { Star, Calendar, Ticket, CheckCircle2, MapPin } from 'lucide-react';
 import { DINEOUT_RESTAURANTS, SCENES_EVENTS } from '../data/menuCatalog';
 import { usePulse } from '../context/PulseContext';
 import { mcpEngine } from '../services/mcpEngine';
+import FoodImage from '../components/common/FoodImage';
 
 export default function DineoutScenesView() {
   const { bookDineoutTable, tableBookings, appendLogs, rsvpEventIds, toggleSceneRsvp } = usePulse();
@@ -57,17 +58,25 @@ export default function DineoutScenesView() {
               key={venue.id}
               className="rounded-2xl border border-swiggy-charcoal/10 bg-swiggy-white shadow-swiggy-card overflow-hidden"
             >
-              <div className={`p-3 bg-gradient-to-r ${venue.gradient} text-white flex items-center justify-between`}>
-                <div>
-                  <span className="px-1.5 py-0.5 rounded bg-black/25 text-[9px] font-bold uppercase tracking-wide">
+              <div className="relative h-32 overflow-hidden">
+                <FoodImage src={venue.imageUrl} alt={venue.name} className="w-full h-full" />
+                <div
+                  className="absolute inset-0 p-3 flex flex-col justify-between text-white"
+                  style={{
+                    background:
+                      'linear-gradient(to top, rgba(27,30,36,0.92) 0%, rgba(27,30,36,0.28) 60%, transparent 100%)'
+                  }}
+                >
+                  <span className="self-start px-1.5 py-0.5 rounded bg-black/40 backdrop-blur-sm text-[9px] font-bold uppercase tracking-wide">
                     {venue.studentBadge}
                   </span>
-                  <h3 className="font-display font-extrabold text-[14px] mt-1">{venue.name}</h3>
-                  <p className="text-[10px] text-white/85 flex items-center gap-1">
-                    <MapPin className="w-3 h-3" /> {venue.area}
-                  </p>
+                  <div>
+                    <h3 className="font-display font-extrabold text-[14.5px] leading-tight">{venue.name}</h3>
+                    <p className="text-[10px] text-white/85 flex items-center gap-1 mt-0.5">
+                      <MapPin className="w-3 h-3" /> {venue.area}
+                    </p>
+                  </div>
                 </div>
-                <span className="text-3xl">{venue.emoji}</span>
               </div>
               <div className="p-3 space-y-2.5">
                 <div className="flex items-center justify-between text-[11px]">
@@ -123,14 +132,20 @@ export default function DineoutScenesView() {
               key={ev.id}
               className="rounded-2xl border border-swiggy-charcoal/10 bg-swiggy-white shadow-swiggy-card hover:shadow-swiggy-float transition-shadow overflow-hidden"
             >
-              <div className={`p-3 bg-gradient-to-br ${ev.gradient} text-white flex justify-between items-start`}>
-                <div>
-                  <span className="px-1.5 py-0.5 rounded bg-white/20 text-[9px] font-bold uppercase">
+              <div className="relative h-28 overflow-hidden">
+                <FoodImage src={ev.imageUrl} alt={ev.title} className="w-full h-full" />
+                <div
+                  className="absolute inset-0 p-3 flex flex-col justify-between text-white"
+                  style={{
+                    background:
+                      'linear-gradient(to top, rgba(27,30,36,0.92) 0%, rgba(27,30,36,0.25) 60%, transparent 100%)'
+                  }}
+                >
+                  <span className="self-start px-1.5 py-0.5 rounded bg-black/40 backdrop-blur-sm text-[9px] font-bold uppercase">
                     {ev.tag}
                   </span>
-                  <div className="font-display font-extrabold text-[12.5px] mt-1 leading-tight">{ev.title}</div>
+                  <div className="font-display font-extrabold text-[13px] leading-tight">{ev.title}</div>
                 </div>
-                <span className="text-2xl">{ev.emoji}</span>
               </div>
               <div className="p-2.5 space-y-2">
                 <div className="text-[10.5px] text-swiggy-slate">

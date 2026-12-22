@@ -3,9 +3,9 @@ import { Sparkles, ArrowRight, X, Loader2, Plus } from 'lucide-react';
 import { usePulse } from '../../context/PulseContext';
 
 const SAMPLE_PROMPTS = [
-  'Skipped mess dinner, stuck in chem lab till 8 PM, budget ₹90',
-  'Exam fuel coffee under ₹80, zero utensils',
-  'Metro exit at 5:30 PM, quick wrap'
+  'Skipped mess dinner, chem lab till 8, ₹90',
+  'Exam coffee under ₹90, zero utensils',
+  'Metro exit 5:30 PM, quick wrap'
 ];
 
 export default function CampusCopilotBar() {
@@ -20,7 +20,7 @@ export default function CampusCopilotBar() {
   };
 
   return (
-    <div className="space-y-2">
+    <div className="space-y-1.5">
       <form
         onSubmit={handleSubmit}
         className="flex items-center gap-2 bg-swiggy-white border border-swiggy-charcoal/12 rounded-2xl px-3.5 py-2 focus-within:border-swiggy-orange focus-within:ring-2 focus-within:ring-swiggy-orange/15 transition-all shadow-swiggy-card"
@@ -34,7 +34,7 @@ export default function CampusCopilotBar() {
           type="text"
           value={query}
           onChange={(e) => setQuery(e.target.value)}
-          placeholder='Ask Pulse AI: "Skipped mess, chem lab till 8, ₹90"'
+          placeholder='Search dishes or ask Pulse AI: "exam fuel under ₹90"'
           className="flex-1 min-w-0 bg-transparent text-[12.5px] text-swiggy-charcoal placeholder:text-swiggy-slate focus:outline-none"
         />
         <button
@@ -47,17 +47,19 @@ export default function CampusCopilotBar() {
         </button>
       </form>
 
-      {/* 1-click sample pills */}
-      <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-0.5">
+      {/* Clean single-line subtle prompt links (no overflowing pill clutter) */}
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-0.5 px-1 text-[10.5px] text-swiggy-slate">
+        <span className="font-semibold text-swiggy-charcoal/70">Try:</span>
         {SAMPLE_PROMPTS.map((sample) => (
           <button
             key={sample}
+            type="button"
             disabled={copilotLoading}
             onClick={() => {
               setQuery(sample);
               runCopilot(sample);
             }}
-            className="px-2.5 py-1 rounded-full bg-swiggy-white border border-swiggy-orange/25 text-[10.5px] font-medium text-swiggy-charcoal whitespace-nowrap hover:bg-swiggy-orange/10 hover:border-swiggy-orange disabled:opacity-60 transition-colors shrink-0"
+            className="hover:text-swiggy-orange underline decoration-swiggy-charcoal/15 underline-offset-2 transition-colors disabled:opacity-50"
           >
             {sample}
           </button>

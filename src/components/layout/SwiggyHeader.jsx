@@ -3,9 +3,8 @@ import {
   ChevronDown,
   MapPin,
   ShieldCheck,
-  Wallet,
   TerminalSquare,
-  Home,
+  Utensils,
   ShoppingBag,
   UtensilsCrossed,
   Users,
@@ -14,10 +13,10 @@ import {
 import { usePulse } from '../../context/PulseContext';
 
 const DESKTOP_TABS = [
-  { id: 'home', label: 'Swiggy Pulse', icon: Home },
+  { id: 'home', label: 'Food', icon: Utensils },
   { id: 'instamart', label: 'Instamart', icon: ShoppingBag },
-  { id: 'dineout', label: 'Dineout & Scenes', icon: UtensilsCrossed },
-  { id: 'pods', label: 'Focus-Pods', icon: Users }
+  { id: 'dineout', label: 'Dineout', icon: UtensilsCrossed },
+  { id: 'pods', label: 'Pods', icon: Users }
 ];
 
 export default function SwiggyHeader() {
@@ -30,7 +29,6 @@ export default function SwiggyHeader() {
     setActiveSheet,
     inspectorOpen,
     setInspectorOpen,
-    offlineQueued,
     pricing,
     orders,
     pods
@@ -39,10 +37,10 @@ export default function SwiggyHeader() {
   const unlockedPods = pods.filter((p) => p.status === 'unlocked').length;
 
   return (
-    <header className="sticky top-0 z-30 bg-swiggy-white border-b border-swiggy-charcoal/10 shadow-sm shrink-0">
-      <div className="w-full px-4 lg:px-6 h-[64px] flex items-center justify-between gap-3">
-        {/* Left: Brand Logo + Active Clock-Aware Gate Pin */}
-        <div className="flex items-center gap-3 min-w-0">
+    <header className="sticky top-0 z-30 bg-swiggy-white border-b border-swiggy-charcoal/10 shrink-0">
+      <div className="w-full px-4 lg:px-6 h-[64px] flex items-center justify-between gap-4">
+        {/* Left: Swiggy Pulse mark + Active Gate & Time (never truncates) */}
+        <div className="flex items-center gap-3 shrink-0 min-w-[200px]">
           <button
             onClick={() => setActiveTab('home')}
             className="flex items-center gap-2 shrink-0 group"
@@ -51,50 +49,39 @@ export default function SwiggyHeader() {
             <div className="w-9 h-9 rounded-xl bg-swiggy-orange text-white font-display font-extrabold text-[18px] flex items-center justify-center shadow-sm group-hover:scale-105 transition-transform">
               P
             </div>
-            <div className="hidden sm:flex flex-col text-left leading-none">
-              <span className="font-display font-extrabold text-[15px] tracking-tight text-swiggy-charcoal">
-                Swiggy <span className="text-swiggy-orange">Pulse</span>
-              </span>
-              <span className="text-[9.5px] font-medium text-swiggy-slate mt-0.5">
-                Campus Food Layer
-              </span>
-            </div>
+            <span className="hidden sm:inline font-display font-extrabold text-[15px] tracking-tight text-swiggy-charcoal whitespace-nowrap">
+              Swiggy <span className="text-swiggy-orange">Pulse</span>
+            </span>
           </button>
 
-          <div className="hidden sm:block h-7 w-px bg-swiggy-charcoal/10 shrink-0" />
+          <div className="hidden sm:block h-6 w-px bg-swiggy-charcoal/10 shrink-0" />
 
-          {/* Gate Selector */}
           <button
             onClick={() => setActiveSheet({ type: 'gate-map' })}
-            className="flex flex-col text-left group min-w-0"
+            className="flex items-center gap-1.5 text-left group shrink-0 whitespace-nowrap"
             aria-label="Open time-shifted campus gate map"
           >
-            <div className="flex items-center gap-1">
-              <MapPin className="w-4 h-4 text-swiggy-orange fill-swiggy-orange/20 shrink-0" />
-              <span className="font-display font-extrabold text-[13.5px] text-swiggy-charcoal truncate group-hover:text-swiggy-orange transition-colors border-b-2 border-swiggy-charcoal group-hover:border-swiggy-orange pb-[1px]">
-                {activeGate.shortName}
-              </span>
-              <ChevronDown className="w-4 h-4 text-swiggy-orange shrink-0" />
-              <span className="ml-1 px-1.5 py-0.5 rounded bg-swiggy-orange/10 text-swiggy-orange text-[10px] font-bold tabular-nums shrink-0">
-                {clockPreset.shortLabel}
-              </span>
-            </div>
-            <p className="text-[10.5px] text-swiggy-slate truncate pl-5">
-              VIT Chennai · {activeGate.handOffType}
-              {offlineQueued ? ' · Offline Queue' : ''}
-            </p>
+            <MapPin className="w-4 h-4 text-swiggy-orange shrink-0" />
+            <span className="font-display font-bold text-[13px] text-swiggy-charcoal group-hover:text-swiggy-orange transition-colors border-b border-swiggy-charcoal/60 group-hover:border-swiggy-orange pb-[1px]">
+              {activeGate.shortName}
+            </span>
+            <span className="text-swiggy-slate text-[12px]">·</span>
+            <span className="text-[12px] font-bold text-swiggy-orange tabular-nums">
+              {clockPreset.shortLabel}
+            </span>
+            <ChevronDown className="w-3.5 h-3.5 text-swiggy-slate shrink-0" />
           </button>
         </div>
 
-        {/* Center: Desktop Web Navigation Tabs */}
-        <nav className="hidden lg:flex items-center gap-1">
+        {/* Center: Clean 4-tab bar */}
+        <nav className="hidden lg:flex items-center gap-1 shrink-0">
           {DESKTOP_TABS.map(({ id, label, icon: Icon }) => {
             const active = activeTab === id;
             return (
               <button
                 key={id}
                 onClick={() => setActiveTab(id)}
-                className={`relative px-3 py-2 rounded-xl flex items-center gap-1.5 text-[12.5px] font-display font-bold transition-colors whitespace-nowrap ${
+                className={`relative px-3.5 py-2 rounded-xl flex items-center gap-1.5 text-[13px] font-display font-bold transition-colors whitespace-nowrap ${
                   active
                     ? 'text-swiggy-orange bg-swiggy-orange/10'
                     : 'text-swiggy-charcoal hover:text-swiggy-orange hover:bg-swiggy-surface'
@@ -112,52 +99,41 @@ export default function SwiggyHeader() {
           })}
         </nav>
 
-        {/* Right: Actions */}
+        {/* Right: Strictly 3 clean controls — Verify ID/Verified, Cart (N), MCP toggle */}
         <div className="flex items-center gap-2 shrink-0">
-          {user.messVoucherAmount > 0 && (
-            <span className="hidden xl:inline-flex items-center px-2.5 py-1 rounded-full bg-swiggy-green/10 border border-swiggy-green/25 text-[11px] font-bold text-swiggy-green tabular-nums">
-              −₹{user.messVoucherAmount} Mess Credit
-            </span>
-          )}
-
           <button
             onClick={() => setActiveSheet({ type: 'id-verify' })}
-            className="flex items-center gap-1 px-2.5 py-1.5 rounded-full bg-swiggy-green/10 text-swiggy-green border border-swiggy-green/25 text-[11px] font-bold hover:bg-swiggy-green hover:text-white transition-colors"
+            className={`flex items-center gap-1 px-2.5 py-1.5 rounded-full border text-[11.5px] font-bold transition-colors whitespace-nowrap ${
+              user.isVerifiedStudent
+                ? 'bg-swiggy-green/10 text-swiggy-green border-swiggy-green/25 hover:bg-swiggy-green hover:text-white'
+                : 'bg-amber-50 text-amber-800 border-amber-300 hover:bg-amber-100'
+            }`}
             title="Zero-Upload Local Student Verification"
           >
             <ShieldCheck className="w-3.5 h-3.5" />
-            <span className="hidden sm:inline">{user.isVerifiedStudent ? 'Verified' : 'Verify ID'}</span>
+            <span>{user.isVerifiedStudent ? 'Verified' : 'Verify ID'}</span>
           </button>
 
           <button
             onClick={() => setActiveSheet({ type: 'cart' })}
-            className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-full bg-swiggy-surface text-swiggy-charcoal text-[11px] font-bold tabular-nums hover:bg-swiggy-orange/10 transition-colors"
-            title="Swiggy Money Wallet & Fee Limit"
-          >
-            <Wallet className="w-3.5 h-3.5 text-swiggy-orange" />
-            <span>₹{user.swiggyMoneyBalance}</span>
-          </button>
-
-          <button
-            onClick={() => setActiveSheet({ type: 'cart' })}
-            className="relative xl:hidden flex items-center gap-1 px-2.5 py-1.5 rounded-full bg-swiggy-orange text-white text-[11px] font-bold"
+            className="flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-swiggy-orange hover:bg-[#e57012] text-white text-[11.5px] font-bold transition-colors whitespace-nowrap"
             aria-label="Open cart"
           >
             <ShoppingCart className="w-3.5 h-3.5" />
-            <span className="tabular-nums">{pricing.itemCount}</span>
+            <span className="tabular-nums">Cart ({pricing.itemCount})</span>
           </button>
 
           <button
             onClick={() => setInspectorOpen(!inspectorOpen)}
-            className={`flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-[11.5px] font-display font-bold border transition-colors ${
+            className={`flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-[11.5px] font-display font-bold border transition-colors whitespace-nowrap ${
               inspectorOpen
                 ? 'bg-swiggy-charcoal text-white border-swiggy-charcoal hover:bg-swiggy-orange hover:border-swiggy-orange'
                 : 'bg-swiggy-white text-swiggy-charcoal border-swiggy-charcoal/20 hover:border-swiggy-orange hover:text-swiggy-orange'
             }`}
-            title="Toggle Swiggy MCP Live Inspector"
+            title="Toggle Swiggy MCP Inspector"
           >
             <TerminalSquare className="w-3.5 h-3.5" />
-            <span className="hidden md:inline">{inspectorOpen ? 'Hide MCP' : 'MCP Inspector'}</span>
+            <span>MCP</span>
           </button>
         </div>
       </div>

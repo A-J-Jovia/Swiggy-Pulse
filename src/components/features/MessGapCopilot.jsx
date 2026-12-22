@@ -1,11 +1,12 @@
 import React from 'react';
 import { Sparkles, Plus, Ticket } from 'lucide-react';
 import { usePulse } from '../../context/PulseContext';
+import FoodImage from '../common/FoodImage';
 
 export default function MessGapCopilot() {
   const { catalog, addToCart, setActiveTab, runScenesDiscovery } = usePulse();
 
-  const gravySide = catalog.menuItems.find((i) => i.id === 'item-pbm-side');
+  const gravySide = catalog.menuItems.find((i) => i.id === 'item-pbm-half');
   const yogurt = catalog.instamartProducts.find((p) => p.id === 'im-greek-yogurt');
 
   const handleBundleAdd = () => {
@@ -34,7 +35,7 @@ export default function MessGapCopilot() {
       <div className="grid grid-cols-2 gap-2">
         {gravySide && (
           <div className="rounded-xl bg-swiggy-white border border-swiggy-surface p-2 flex items-center gap-2">
-            <span className="text-lg">{gravySide.emoji}</span>
+            <FoodImage src={gravySide.imageUrl} alt={gravySide.name} className="w-9 h-9 rounded-lg shrink-0" />
             <div className="min-w-0">
               <div className="text-[10.5px] font-bold text-swiggy-charcoal truncate">Paneer Side</div>
               <div className="text-[9.5px] text-swiggy-orange font-semibold">Food · ₹{gravySide.price}</div>
@@ -43,7 +44,7 @@ export default function MessGapCopilot() {
         )}
         {yogurt && (
           <div className="rounded-xl bg-swiggy-white border border-swiggy-surface p-2 flex items-center gap-2">
-            <span className="text-lg">{yogurt.emoji}</span>
+            <FoodImage src={yogurt.imageUrl} alt={yogurt.name} className="w-9 h-9 rounded-lg shrink-0" />
             <div className="min-w-0">
               <div className="text-[10.5px] font-bold text-swiggy-charcoal truncate">Greek Yogurt</div>
               <div className="text-[9.5px] text-swiggy-green font-semibold">Instamart · ₹{yogurt.price}</div>

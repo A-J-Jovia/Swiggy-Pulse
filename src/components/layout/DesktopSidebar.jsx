@@ -9,7 +9,8 @@ import {
   Minus,
   Plus,
   Trash2,
-  Camera
+  Camera,
+  ShoppingBag
 } from 'lucide-react';
 import { usePulse } from '../../context/PulseContext';
 import { FssaiBadge } from '../common/SwiggyAddButton';
@@ -40,7 +41,8 @@ export default function DesktopSidebar() {
     setActiveSheet,
     offlineQueued,
     paymentRail,
-    setPaymentRail
+    setPaymentRail,
+    inspectorOpen
   } = usePulse();
 
   const paymentRails = [
@@ -55,7 +57,11 @@ export default function DesktopSidebar() {
   const podUnlocked = blockAPod.joinedCount >= blockAPod.targetCount;
 
   return (
-    <aside className="hidden xl:flex flex-col w-[290px] 2xl:w-[320px] shrink-0 sticky top-[64px] h-[calc(100vh-64px)] overflow-y-auto inspector-scroll p-3.5 gap-3 border-l border-swiggy-charcoal/10 bg-swiggy-white">
+    <aside
+      className={`${
+        inspectorOpen ? 'hidden 2xl:flex' : 'hidden xl:flex'
+      } flex-col w-[268px] shrink-0 sticky top-[64px] h-[calc(100vh-64px)] overflow-y-auto inspector-scroll p-3.5 gap-3 border-l border-swiggy-charcoal/10 bg-swiggy-white`}
+    >
       {/* Live Focus-Pod Card */}
       <div className="rounded-2xl bg-swiggy-charcoal text-white p-3.5 shadow-swiggy-card space-y-2.5">
         <div className="flex items-center justify-between gap-2">
@@ -133,8 +139,8 @@ export default function DesktopSidebar() {
 
         {cart.length === 0 ? (
           <div className="p-5 flex-1 flex flex-col items-center justify-center text-center gap-2.5">
-            <div className="w-14 h-14 rounded-2xl bg-swiggy-surface flex items-center justify-center text-3xl">
-              🛍️
+            <div className="w-14 h-14 rounded-2xl bg-swiggy-surface flex items-center justify-center text-swiggy-orange">
+              <ShoppingBag className="w-6 h-6" />
             </div>
             <div>
               <div className="font-display font-bold text-[13px] text-swiggy-charcoal">

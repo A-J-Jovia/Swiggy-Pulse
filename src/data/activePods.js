@@ -13,11 +13,11 @@ export const INITIAL_PODS = [
     detourCapKm: 1.0,
     isLocked: false,
     status: 'open', // open | unlocked | off_peak
-    activeTripDishes: ['item-chicken-fried-rice', 'item-cold-coffee', 'item-paneer-kathi', 'stash-bakery-box'],
+    activeTripDishes: ['item-chicken-fried-rice', 'item-cold-coffee', 'item-paneer-tikka-wrap', 'stash-chai-kings-box'],
     participants: [
-      { id: 'u1', name: 'Rohan (A-204)', item: 'Zero-Sugar Cold Coffee', amount: 75, confirmed: true },
-      { id: 'u2', name: 'Ananya (A-312)', item: 'Charred Paneer Kathi Roll', amount: 89, confirmed: true },
-      { id: 'u3', name: 'Karthik (A-109)', item: 'Masala Cheese Maggi + ORS', amount: 101, confirmed: true }
+      { id: 'u1', name: 'Rohan (A-204)', item: 'Cold Coffee Bottled', amount: 89, confirmed: true },
+      { id: 'u2', name: 'Ananya (A-312)', item: 'Masala Paneer Tikka Wrap', amount: 129, confirmed: true },
+      { id: 'u3', name: 'Karthik (A-109)', item: 'Chicken Fried Rice', amount: 135, confirmed: true }
     ]
   },
   {
@@ -34,10 +34,10 @@ export const INITIAL_PODS = [
     detourCapKm: 1.0,
     isLocked: false,
     status: 'off_peak',
-    activeTripDishes: ['item-egg-bhurji-wrap', 'item-idli-podi'],
+    activeTripDishes: ['item-double-egg-roll', 'item-podi-idlis'],
     participants: [
-      { id: 'u4', name: 'Meera (C-118)', item: 'Double-Egg Bhurji Pocket', amount: 79, confirmed: true },
-      { id: 'u5', name: 'Vikram (C-402)', item: 'Ghee Podi Button Idlis', amount: 69, confirmed: true }
+      { id: 'u4', name: 'Meera (C-118)', item: 'Double Egg Chatpata Roll', amount: 109, confirmed: true },
+      { id: 'u5', name: 'Vikram (C-402)', item: 'Ghee Podi Mini Idlis', amount: 79, confirmed: true }
     ]
   },
   {
@@ -54,9 +54,9 @@ export const INITIAL_PODS = [
     detourCapKm: 1.0,
     isLocked: false,
     status: 'detour_split',
-    activeTripDishes: ['item-sattu-protein'],
+    activeTripDishes: ['item-filter-coffee'],
     participants: [
-      { id: 'u6', name: 'Dev (Lab 4)', item: 'Spiced Sattu & Mint Cooler', amount: 79, confirmed: true }
+      { id: 'u6', name: 'Dev (Lab 4)', item: 'Filter Coffee Flask', amount: 65, confirmed: true }
     ]
   }
 ];

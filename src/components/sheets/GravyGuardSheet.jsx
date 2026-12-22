@@ -1,5 +1,5 @@
 import React from 'react';
-import { ShieldAlert, Plus } from 'lucide-react';
+import { ShieldAlert, Plus, PackageCheck } from 'lucide-react';
 import BottomSheet from '../layout/BottomSheet';
 import { usePulse } from '../../context/PulseContext';
 import { PILOT_THRESHOLDS } from '../../data/campusConfig';
@@ -30,10 +30,12 @@ export default function GravyGuardSheet({ item, onClose }) {
 
         <div className="rounded-2xl border border-swiggy-green/35 bg-swiggy-green/5 p-3 flex items-center justify-between gap-3">
           <div className="flex items-center gap-2.5">
-            <span className="text-3xl">🥣</span>
+            <div className="w-10 h-10 rounded-xl bg-swiggy-green/15 text-swiggy-green flex items-center justify-center shrink-0">
+              <PackageCheck className="w-5 h-5" />
+            </div>
             <div>
               <div className="font-display font-extrabold text-[12.5px] text-swiggy-charcoal">
-                Spill-Proof Bowl & Spoon Kit
+                Spill-Proof Bowl &amp; Spoon Kit
               </div>
               <div className="text-[10.5px] text-swiggy-slate">Compostable rigid bowl + sealed spoon + tissue</div>
             </div>
