@@ -8,7 +8,8 @@ import {
   ShoppingBag,
   UtensilsCrossed,
   Users,
-  ShoppingCart
+  ShoppingCart,
+  User
 } from 'lucide-react';
 import { usePulse } from '../../context/PulseContext';
 
@@ -33,7 +34,10 @@ export default function SwiggyHeader() {
     orders,
     pods,
     activeAddress,
-    mcpAuth
+    mcpAuth,
+    isLoggedIn,
+    setLoginOpen,
+    logoutStudent
   } = usePulse();
 
   const unlockedPods = pods.filter((p) => p.status === 'unlocked').length;
@@ -111,6 +115,19 @@ export default function SwiggyHeader() {
 
         {/* Right: Strictly 3 clean controls — Verify ID/Verified, Cart (N), MCP toggle */}
         <div className="flex items-center gap-2 shrink-0">
+          <button
+            onClick={() => (isLoggedIn ? logoutStudent() : setLoginOpen(true))}
+            className={`hidden md:flex items-center gap-1 px-2.5 py-1.5 rounded-full border text-[11px] font-bold transition-colors whitespace-nowrap ${
+              isLoggedIn
+                ? 'bg-swiggy-surface text-swiggy-charcoal border-swiggy-charcoal/15 hover:bg-red-50 hover:text-red-600 hover:border-red-200'
+                : 'bg-white text-swiggy-charcoal border-swiggy-charcoal/20 hover:border-swiggy-orange hover:text-swiggy-orange'
+            }`}
+            title={isLoggedIn ? 'Sign out of Swiggy Pulse' : 'Open Swiggy Login slide-over'}
+          >
+            <User className="w-3.5 h-3.5" />
+            <span>{isLoggedIn ? `${user.name.split(' ')[0]} · Logout` : 'Sign In'}</span>
+          </button>
+
           <button
             onClick={() => setActiveSheet({ type: 'id-verify' })}
             className={`flex items-center gap-1 px-2.5 py-1.5 rounded-full border text-[11.5px] font-bold transition-colors whitespace-nowrap ${

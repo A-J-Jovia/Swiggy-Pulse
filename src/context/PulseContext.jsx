@@ -99,6 +99,22 @@ export function PulseProvider({ children }) {
   const [activeAddress, setActiveAddress] = useState({ id: '', label: '' });
   const [liveRestaurants, setLiveRestaurants] = useState(null);
   const [liveMenuItems, setLiveMenuItems] = useState(null);
+  const [isHydrating, setIsHydrating] = useState(false);
+
+  const [isLoggedIn, setIsLoggedIn] = useState(() => {
+    if (typeof window === 'undefined') return false;
+    return window.sessionStorage.getItem('swiggy_pulse_logged_in') === '1';
+  });
+  const [showSplash, setShowSplash] = useState(() => {
+    if (typeof window === 'undefined') return false;
+    return window.sessionStorage.getItem('swiggy_pulse_splash_seen') !== '1';
+  });
+  const [loginOpen, setLoginOpen] = useState(() => {
+    if (typeof window === 'undefined') return false;
+    const seenLogin = window.sessionStorage.getItem('swiggy_pulse_login_dismissed') === '1';
+    const logged = window.sessionStorage.getItem('swiggy_pulse_logged_in') === '1';
+    return !logged && !seenLogin;
+  });
 
   const [mcpLogs, setMcpLogs] = useState(() => {
     const live = getLiveClockPreset();
@@ -119,63 +135,126 @@ export function PulseProvider({ children }) {
     setMcpLogs((prev) => [...valid.reverse(), ...prev].slice(0, 60));
   }, []);
 
+  const dismissSplash = useCallback(() => {
+    setShowSplash(false);
+    if (typeof window !== 'undefined') {
+      window.sessionStorage.setItem('swiggy_pulse_splash_seen', '1');
+    }
+  }, []);
+
+  const closeLogin = useCallback(() => {
+    setLoginOpen(false);
+    if (typeof window !== 'undefined') {
+      window.sessionStorage.setItem('swiggy_pulse_login_dismissed', '1');
+    }
+  }, []);
+
+  const loginStudent = useCallback(
+    ({ method = 'phone_otp', phone = '+91 98400 00214' } = {}) => {
+      setIsLoggedIn(true);
+      if (typeof window !== 'undefined') {
+        window.sessionStorage.setItem('swiggy_pulse_logged_in', '1');
+        window.sessionStorage.setItem('swiggy_pulse_login_dismissed', '1');
+      }
+      appendLogs(
+        mcpEngine.customLocalEvent({
+          tool: 'student_session_authenticated',
+          note: `Student signed in via ${method === 'phone_otp' ? 'Phone + OTP' : 'VIT Chennai Demo Shortcut'}`,
+          request: { method, phone_masked: phone.slice(0, 7) + '•••••' },
+          response: { authenticated: true, student: user.name, campus_id: CAMPUS_INFO.id }
+        })
+      );
+      showToast(`Welcome, ${user.name.split(' ')[0]} · Signed in to Swiggy Pulse`, 'green');
+    },
+    [appendLogs, showToast, user.name]
+  );
+
+  const logoutStudent = useCallback(() => {
+    setIsLoggedIn(false);
+    if (typeof window !== 'undefined') {
+      window.sessionStorage.removeItem('swiggy_pulse_logged_in');
+    }
+    showToast('Signed out of Swiggy Pulse', 'dark');
+  }, [showToast]);
+
+  const replaySplashAndLogin = useCallback(() => {
+    if (typeof window !== 'undefined') {
+      window.sessionStorage.removeItem('swiggy_pulse_splash_seen');
+      window.sessionStorage.removeItem('swiggy_pulse_login_dismissed');
+      window.sessionStorage.removeItem('swiggy_pulse_logged_in');
+    }
+    setIsLoggedIn(false);
+    setShowSplash(true);
+    setLoginOpen(true);
+  }, []);
+
   // Hydrate real Swiggy MCP data on reload or right after OAuth login
   const hydrateLiveSwiggyData = useCallback(async () => {
-    const addrRes = await mcpEngine.getAddresses();
-    if (addrRes?.logEntry) appendLogs(addrRes.logEntry);
-    const resolvedAddressId = addrRes?.addressId || '';
-    setActiveAddress({ id: resolvedAddressId, label: addrRes?.label || '' });
+    setIsHydrating(true);
+    try {
+      const addrRes = await mcpEngine.getAddresses();
+      if (addrRes?.logEntry) appendLogs(addrRes.logEntry);
+      const resolvedAddressId = addrRes?.addressId || '';
+      setActiveAddress({ id: resolvedAddressId, label: addrRes?.label || '' });
 
-    const [restRes, menuRes, ordersRes] = await Promise.all([
-      mcpEngine.searchRestaurants({ query: 'food', addressId: resolvedAddressId }),
-      mcpEngine.searchMenu({ query: 'biryani', addressId: resolvedAddressId, includeFlashStash: true }),
-      mcpEngine.syncFoodOrders({ addressId: resolvedAddressId, orderCount: 10 })
-    ]);
+      const [restRes, menuRes, ordersRes] = await Promise.all([
+        mcpEngine.searchRestaurants({ query: 'food', addressId: resolvedAddressId }),
+        mcpEngine.searchMenu({ query: 'biryani', addressId: resolvedAddressId, includeFlashStash: true }),
+        mcpEngine.syncFoodOrders({ addressId: resolvedAddressId, orderCount: 10 })
+      ]);
 
-    appendLogs(restRes?.logEntry, menuRes?.logEntry, ordersRes?.logEntry);
+      appendLogs(restRes?.logEntry, menuRes?.logEntry, ordersRes?.logEntry);
 
-    if (restRes?.source === 'LIVE' && Array.isArray(restRes.restaurants) && restRes.restaurants.length > 0) {
-      setRestaurants(restRes.restaurants);
-      setLiveRestaurants(restRes.restaurants);
-    } else {
-      setRestaurants(RESTAURANTS);
-      setLiveRestaurants(null);
-    }
+      if (restRes?.source === 'LIVE' && Array.isArray(restRes.restaurants) && restRes.restaurants.length > 0) {
+        setRestaurants(restRes.restaurants);
+        setLiveRestaurants(restRes.restaurants);
+      } else {
+        setRestaurants(RESTAURANTS);
+        setLiveRestaurants(null);
+      }
 
-    if (menuRes?.source === 'LIVE' && Array.isArray(menuRes.items) && menuRes.items.length > 0) {
-      setMenuItems(menuRes.items);
-      setLiveMenuItems(menuRes.items);
-    } else {
-      setMenuItems(MENU_ITEMS);
-      setLiveMenuItems(null);
-    }
+      if (menuRes?.source === 'LIVE' && Array.isArray(menuRes.items) && menuRes.items.length > 0) {
+        setMenuItems(menuRes.items);
+        setLiveMenuItems(menuRes.items);
+      } else {
+        setMenuItems(MENU_ITEMS);
+        setLiveMenuItems(null);
+      }
 
-    if (ordersRes?.source === 'LIVE' && Array.isArray(ordersRes.tasteDishes) && ordersRes.tasteDishes.length > 0) {
-      setUser((prev) => ({ ...prev, tasteMemoryDishes: ordersRes.tasteDishes }));
+      if (ordersRes?.source === 'LIVE' && Array.isArray(ordersRes.tasteDishes) && ordersRes.tasteDishes.length > 0) {
+        setUser((prev) => ({ ...prev, tasteMemoryDishes: ordersRes.tasteDishes }));
+      }
+    } finally {
+      setIsHydrating(false);
     }
   }, [appendLogs]);
 
   // Refresh Express MCP bridge health & OAuth status, then run live hydration or fallback logs
   const hydrateMcpCatalog = useCallback(async () => {
-    const health = await checkMcpHealth();
-    setMcpAuth(health);
+    setIsHydrating(true);
+    try {
+      const health = await checkMcpHealth();
+      setMcpAuth(health);
 
-    if (health.authenticated) {
-      await hydrateLiveSwiggyData();
-      return;
+      if (health.authenticated) {
+        await hydrateLiveSwiggyData();
+        return;
+      }
+
+      setRestaurants(RESTAURANTS);
+      setMenuItems(MENU_ITEMS);
+      setActiveAddress({ id: '', label: '' });
+      setLiveRestaurants(null);
+      setLiveMenuItems(null);
+
+      const [restRes, menuRes] = await Promise.all([
+        mcpEngine.searchRestaurants({ query: '', pincode: CAMPUS_INFO.pincode }),
+        mcpEngine.searchMenu({ query: '', includeFlashStash: true })
+      ]);
+      appendLogs(restRes?.logEntry, menuRes?.logEntry);
+    } finally {
+      setIsHydrating(false);
     }
-
-    setRestaurants(RESTAURANTS);
-    setMenuItems(MENU_ITEMS);
-    setActiveAddress({ id: '', label: '' });
-    setLiveRestaurants(null);
-    setLiveMenuItems(null);
-
-    const [restRes, menuRes] = await Promise.all([
-      mcpEngine.searchRestaurants({ query: '', pincode: CAMPUS_INFO.pincode }),
-      mcpEngine.searchMenu({ query: '', includeFlashStash: true })
-    ]);
-    appendLogs(restRes?.logEntry, menuRes?.logEntry);
   }, [appendLogs, hydrateLiveSwiggyData]);
 
   const connectSwiggyOAuth = useCallback(() => {
@@ -1266,6 +1345,16 @@ export function PulseProvider({ children }) {
     activeAddress,
     liveRestaurants,
     liveMenuItems,
+    isHydrating,
+    isLoggedIn,
+    showSplash,
+    dismissSplash,
+    loginOpen,
+    setLoginOpen,
+    closeLogin,
+    loginStudent,
+    logoutStudent,
+    replaySplashAndLogin,
     mcpLogs,
     appendLogs,
     clearLogs,

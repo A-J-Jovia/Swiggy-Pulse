@@ -58,7 +58,8 @@ export default function McpInspectorPanel() {
     simulateNoRealSwitch,
     setSimulateNoRealSwitch,
     simulatePriceChange,
-    setSimulatePriceChange
+    setSimulatePriceChange,
+    replaySplashAndLogin
   } = usePulse();
 
   const [panelTab, setPanelTab] = useState('logs'); // 'logs' | 'controls'
@@ -377,8 +378,15 @@ export default function McpInspectorPanel() {
             </div>
           </section>
 
-          {/* Reset Demo */}
-          <div className="pt-3 border-t border-white/10">
+          {/* Replay Splash & Reset Demo */}
+          <div className="pt-3 border-t border-white/10 space-y-2">
+            <button
+              onClick={replaySplashAndLogin}
+              className="w-full py-2 rounded-xl bg-swiggy-orange/20 hover:bg-swiggy-orange/35 border border-swiggy-orange/45 text-swiggy-orange text-[11px] font-bold flex items-center justify-center gap-1.5 transition-colors"
+            >
+              <Sparkles className="w-3.5 h-3.5" />
+              Replay Splash &amp; Login
+            </button>
             <button
               onClick={resetDemoState}
               className="w-full py-2 rounded-xl bg-white/5 hover:bg-red-500/20 border border-white/15 hover:border-red-400/40 text-white/80 hover:text-red-200 text-[11px] font-bold flex items-center justify-center gap-1.5 transition-colors"

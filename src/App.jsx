@@ -19,9 +19,23 @@ import PhotoDropSheet from './components/sheets/PhotoDropSheet';
 import GateMapSheet from './components/sheets/GateMapSheet';
 import ZeroUploadIdSheet from './components/sheets/ZeroUploadIdSheet';
 import RestaurantMenuSheet from './components/sheets/RestaurantMenuSheet';
+import SwiggyLoginModal from './components/sheets/SwiggyLoginModal';
+import { SwiggySplash, SwiggyTopProgressBar } from './components/common/SwiggyLoader';
 
 function PulseWorkspace() {
-  const { activeTab, activeSheet, setActiveSheet, inspectorOpen, setInspectorOpen } = usePulse();
+  const {
+    activeTab,
+    activeSheet,
+    setActiveSheet,
+    inspectorOpen,
+    setInspectorOpen,
+    showSplash,
+    dismissSplash,
+    isHydrating,
+    loginOpen,
+    closeLogin,
+    isLoggedIn
+  } = usePulse();
 
   const renderView = () => {
     switch (activeTab) {
@@ -66,6 +80,14 @@ function PulseWorkspace() {
 
   return (
     <div className="min-h-screen w-full bg-swiggy-surface flex">
+      <SwiggySplash visible={showSplash} onDone={dismissSplash} />
+      <SwiggyTopProgressBar active={isHydrating} />
+      <SwiggyLoginModal
+        open={!showSplash && loginOpen}
+        isFirstVisit={!isLoggedIn}
+        onClose={closeLogin}
+      />
+
       {/* Left: Full-width responsive Swiggy Pulse desktop web application */}
       <MobileFrame overlay={renderSheet()}>
         <SwiggyHeader />

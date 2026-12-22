@@ -15,6 +15,7 @@ import { CONTEXT_MODES } from '../data/campusConfig';
 import { normalizeFoodQuery } from '../services/pulseContextEngine';
 import SwiggyAddButton, { FssaiBadge } from '../components/common/SwiggyAddButton';
 import FoodImage from '../components/common/FoodImage';
+import { RestaurantGridSkeleton, DishGridSkeleton } from '../components/common/SwiggyLoader';
 import CampusCopilotBar from '../components/features/CampusCopilotBar';
 import MessSkipCard from '../components/features/MessSkipCard';
 import FlashStashCarousel from '../components/features/FlashStashCarousel';
@@ -132,7 +133,8 @@ export default function HomeView() {
     restaurantStats,
     restaurants,
     searchQuery,
-    setSearchQuery
+    setSearchQuery,
+    isHydrating
   } = usePulse();
 
   const normalizedSearch = normalizeFoodQuery(searchQuery);
@@ -265,6 +267,9 @@ export default function HomeView() {
             Tap any kitchen for menu &amp; reviews
           </span>
         </div>
+        {isHydrating ? (
+          <RestaurantGridSkeleton count={6} />
+        ) : (
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
           {displayedRestaurants.map((rest) => {
             const liveSpeciality = restaurantStats[rest.id]?.specialityName ?? rest.specialityName;
@@ -333,6 +338,7 @@ export default function HomeView() {
             );
           })}
         </div>
+        )}
       </section>
 
       {/* 4. 9:30 PM Flash-Stash (3 Clean Cards with Real Working Photos + Load ₹49 Flagship action) */}
@@ -350,6 +356,9 @@ export default function HomeView() {
 
         <DormReadyChips />
 
+        {isHydrating ? (
+          <DishGridSkeleton count={4} />
+        ) : (
         <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5 items-stretch">
           {filteredMenu.map((item) => (
             <DormReadyDishRow
@@ -362,6 +371,7 @@ export default function HomeView() {
             />
           ))}
         </div>
+        )}
       </section>
     </div>
   );
