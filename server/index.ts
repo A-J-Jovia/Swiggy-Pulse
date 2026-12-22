@@ -7,7 +7,7 @@ import {
   getAuthStatus,
   revokeSession
 } from './oauth.js';
-import { callSwiggyFoodTool, resolveDefaultAddressId } from './mcpClient.js';
+import { callSwiggyFoodTool, resetMcpClient, resolveDefaultAddressId } from './mcpClient.js';
 
 const PORT = Number(process.env.PORT || 4000);
 const FRONTEND_URL = process.env.FRONTEND_URL || 'http://localhost:5173';
@@ -122,6 +122,7 @@ app.get('/auth/callback', async (req: Request, res: Response) => {
 
 // Logout / revoke session
 app.post('/api/auth/logout', async (_req: Request, res: Response) => {
+  await resetMcpClient();
   await revokeSession();
   res.json({ ok: true, ...getAuthStatus() });
 });

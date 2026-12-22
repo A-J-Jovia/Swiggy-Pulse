@@ -150,7 +150,7 @@ export async function logoutSwiggyMcp() {
   return { authenticated: false, mode: 'FALLBACK_MOCK' };
 }
 
-function buildSimulatedRestaurantsLog({ query = '', pincode = '600127', dormReady = true }) {
+function buildSimulatedRestaurantsLog({ query = '', pincode = '600127', dormReady = true, fallbackReason = '' }) {
   const q = normalizeFoodQuery(query);
   const results = RESTAURANTS.filter((r) => {
     if (!q) return true;
@@ -162,17 +162,20 @@ function buildSimulatedRestaurantsLog({ query = '', pincode = '600127', dormRead
     server: 'swiggy-food',
     tool: 'search_restaurants',
     status: 'SIMULATED',
-    note: 'Simulated fallback (VIT Chennai catalog) — connect Swiggy OAuth for live MCP',
+    note: fallbackReason
+      ? `Fallback (VIT Chennai catalog) — ${fallbackReason}`
+      : 'Simulated fallback (VIT Chennai catalog) — connect Swiggy OAuth for live MCP',
     request: { query, pincode, filters: { campus_verified: true, dorm_ready: dormReady } },
     response: {
       count: results.length,
-      restaurants: results.map((r) => ({ id: r.id, name: r.name, eta_mins: r.etaMins, rating: r.rating }))
+      restaurants: results.map((r) => ({ id: r.id, name: r.name, eta_mins: r.etaMins, rating: r.rating })),
+      ...(fallbackReason ? { upstream_error: fallbackReason } : {})
     }
   });
   return { source: 'SIMULATED', restaurants: results, logEntry };
 }
 
-function buildSimulatedMenuLog({ query = '', maxPrice = null, tag = null, includeFlashStash = true }) {
+function buildSimulatedMenuLog({ query = '', maxPrice = null, tag = null, includeFlashStash = true, fallbackReason = '' }) {
   const q = normalizeFoodQuery(query);
   const matchedMenu = MENU_ITEMS.filter((item) => {
     const hay = normalizeFoodQuery(`${item.name} ${item.category} ${item.description} ${item.restaurantName}`);
@@ -190,7 +193,9 @@ function buildSimulatedMenuLog({ query = '', maxPrice = null, tag = null, includ
     server: 'swiggy-food',
     tool: 'search_menu',
     status: 'SIMULATED',
-    note: `Simulated fallback: ${matchedMenu.length} dishes & ${matchedStash.length} Flash-Stash bags`,
+    note: fallbackReason
+      ? `Fallback menu (${matchedMenu.length} dishes) — ${fallbackReason}`
+      : `Simulated fallback: ${matchedMenu.length} dishes & ${matchedStash.length} Flash-Stash bags`,
     request: { query, max_price_inr: maxPrice, dorm_ready_tag: tag, include_flash_stash: includeFlashStash },
     response: {
       total_items: matchedMenu.length + matchedStash.length,
@@ -199,7 +204,8 @@ function buildSimulatedMenuLog({ query = '', maxPrice = null, tag = null, includ
         name: i.name,
         price_inr: i.price,
         requires_gravy_guard: Boolean(i.requiresGravyGuard)
-      }))
+      })),
+      ...(fallbackReason ? { upstream_error: fallbackReason } : {})
     }
   });
   return { source: 'SIMULATED', items: matchedMenu, stashBags: matchedStash, logEntry };
@@ -231,19 +237,129 @@ function buildSimulatedCartLog({ action = 'add', item, cartCount, cartSubtotal, 
 
 export const mcpEngine = {
   // ---- swiggy-food (ASYNC HYBRID: LIVE_MCP when OAuth connected, else SIMULATED fallback) ----
+  async getAddresses() {
+    const res = await fetchBridgeJson('/api/mcp/addresses');
+    if (!res.ok || !res.data?.ok) {
+      const errMsg = res.data?.error || res.error || `HTTP ${res.status || 'offline'}`;
+      const logEntry = createLogEntry({
+        layer: 'MCP',
+        server: 'swiggy-food',
+        tool: 'get_addresses',
+        status: 'WARN',
+        note: `Could not fetch saved Swiggy addresses — ${errMsg}`,
+        request: { page: 1, pageSize: 10 },
+        response: { upstream_error: errMsg }
+      });
+      return { source: 'SIMULATED', addressId: '', label: '', addresses: [], logEntry };
+    }
+
+    const d = res.data?.data || {};
+    const addresses = Array.isArray(d.addresses) ? d.addresses : [];
+    const defaultId =
+      d?.resolution?.defaultAddressId ||
+      addresses[0]?.id ||
+      addresses[0]?.addressId ||
+      '';
+    const activeObj = addresses.find((a) => (a.id || a.addressId) === defaultId) || addresses[0];
+    const label =
+      activeObj?.annotation ||
+      activeObj?.addressLine1 ||
+      activeObj?.locality ||
+      activeObj?.area ||
+      (defaultId ? 'Saved Swiggy Address' : '');
+
+    const logEntry = createLogEntry({
+      layer: 'SWIGGY-MCP-LIVE',
+      server: 'swiggy-food',
+      tool: 'get_addresses',
+      status: 'LIVE',
+      latencyMs: res.data.latencyMs,
+      note: `Fetched ${addresses.length} saved Swiggy address(es) · active: ${label || defaultId || 'none'}`,
+      request: { page: 1, pageSize: 10 },
+      response: { default_address_id: defaultId, count: addresses.length, label }
+    });
+
+    return { source: 'LIVE', addressId: defaultId, label, addresses, logEntry };
+  },
+
+  async getRestaurantMenu({ restaurantId, addressId = '', restaurantName = '' } = {}) {
+    if (!restaurantId) return { source: 'SIMULATED', items: [], logEntry: null };
+    const qs = new URLSearchParams({ restaurantId: String(restaurantId) });
+    if (addressId) qs.set('addressId', addressId);
+
+    const res = await fetchBridgeJson(`/api/mcp/menu?${qs.toString()}`);
+    if (!res.ok || !res.data?.ok) {
+      const errMsg = res.data?.error || res.error || `HTTP ${res.status || 'offline'}`;
+      const logEntry = createLogEntry({
+        layer: 'MCP',
+        server: 'swiggy-food',
+        tool: 'get_restaurant_menu',
+        status: 'WARN',
+        note: `Fallback menu for ${restaurantName || restaurantId} — ${errMsg}`,
+        request: { restaurantId, addressId },
+        response: { upstream_error: errMsg }
+      });
+      return { source: 'SIMULATED', items: [], logEntry };
+    }
+
+    const raw =
+      res.data?.data?.items ||
+      res.data?.data?.categories?.flatMap((c) => c.items || c.itemCards || []) ||
+      [];
+    const items = raw
+      .slice(0, 16)
+      .map((it, i) => {
+        const name = it.name || it.card?.info?.name || 'Dish';
+        const priceRaw = it.price ?? it.defaultPrice ?? it.card?.info?.price ?? 99;
+        const price = priceRaw > 1000 ? Math.round(priceRaw / 100) : Number(priceRaw);
+        return enrichWithCampusTags({
+          id: String(it.menu_item_id || it.id || `live-menu-${restaurantId}-${i}`),
+          menu_item_id: it.menu_item_id || it.id,
+          restaurantId: String(restaurantId),
+          restaurantName: restaurantName || 'Swiggy Kitchen',
+          name,
+          description: it.description || 'Fetched live via Swiggy Food MCP (get_restaurant_menu).',
+          price: Number(price || 99),
+          isVeg: Boolean(it.isVeg ?? true),
+          rating: Number(it.rating || 4.3),
+          prepMins: 14,
+          category: 'Live Menu',
+          imageUrl: it.imageUrl || MENU_ITEMS[i % MENU_ITEMS.length].imageUrl,
+          isLiveMcp: true
+        });
+      });
+
+    const logEntry = createLogEntry({
+      layer: 'SWIGGY-MCP-LIVE',
+      server: 'swiggy-food',
+      tool: 'get_restaurant_menu',
+      status: 'LIVE',
+      latencyMs: res.data.latencyMs,
+      note: `Live get_restaurant_menu returned ${items.length} dish(es) for ${restaurantName || restaurantId}`,
+      request: { restaurantId, addressId: res.data.addressId || addressId },
+      response: {
+        count: items.length,
+        sample: items.slice(0, 4).map((x) => ({ id: x.id, name: x.name, price_inr: x.price }))
+      }
+    });
+
+    return { source: 'LIVE', items, logEntry };
+  },
+
   async searchRestaurants({ query = '', pincode = '600127', dormReady = true, addressId = '' } = {}) {
     const auth = await checkAuthStatus();
     if (!auth.authenticated) {
       return buildSimulatedRestaurantsLog({ query, pincode, dormReady });
     }
 
-    const q = query.trim() || 'cafe bakery';
+    const q = query.trim() || 'food';
     const qs = new URLSearchParams({ query: q });
     if (addressId) qs.set('addressId', addressId);
 
     const res = await fetchBridgeJson(`/api/mcp/restaurants?${qs.toString()}`);
     if (!res.ok || !res.data?.ok) {
-      return buildSimulatedRestaurantsLog({ query, pincode, dormReady });
+      const errMsg = res.data?.error || res.error || `HTTP ${res.status || 'offline'}`;
+      return buildSimulatedRestaurantsLog({ query, pincode, dormReady, fallbackReason: errMsg });
     }
 
     const rawList = Array.isArray(res.data?.data?.restaurants)
@@ -252,7 +368,7 @@ export const mcpEngine = {
         ? res.data.data.cards
         : [];
 
-    const mapped = rawList.slice(0, 8).map((r, idx) => ({
+    const mapped = rawList.slice(0, 9).map((r, idx) => ({
       id: String(r.id || r.restaurantId || `live-rest-${idx}`),
       name: r.name || 'Swiggy Partner Kitchen',
       cuisine: Array.isArray(r.cuisines) ? r.cuisines.join(' · ') : r.cuisine || 'Multi-cuisine',
@@ -262,10 +378,10 @@ export const mcpEngine = {
       distanceKm: Number(r.sla?.lastMileTravel || 1.2),
       priceForOne: r.costForTwoMessage || '₹120',
       isCampusVerified: true,
-      offerText: r.aggregatedDiscountInfoV3?.header || 'LIVE SWIGGY MCP',
+      offerText: r.aggregatedDiscountInfoV3?.header || r.offerText || 'LIVE SWIGGY MCP',
       accentGradient: RESTAURANTS[idx % RESTAURANTS.length].accentGradient,
-      badgeEmoji: RESTAURANTS[idx % RESTAURANTS.length].badgeEmoji,
       featuredTag: 'Live Swiggy MCP',
+      imageUrl: r.imageUrl || RESTAURANTS[idx % RESTAURANTS.length].imageUrl,
       isLiveMcp: true
     }));
 
@@ -292,14 +408,15 @@ export const mcpEngine = {
       return buildSimulatedMenuLog({ query, maxPrice, tag, includeFlashStash });
     }
 
-    const q = query.trim() || 'roll coffee';
+    const q = query.trim() || 'biryani';
     const qs = new URLSearchParams({ query: q });
     if (addressId) qs.set('addressId', addressId);
     if (tag === 'veg') qs.set('vegFilter', '1');
 
     const res = await fetchBridgeJson(`/api/mcp/search-menu?${qs.toString()}`);
     if (!res.ok || !res.data?.ok) {
-      return buildSimulatedMenuLog({ query, maxPrice, tag, includeFlashStash });
+      const errMsg = res.data?.error || res.error || `HTTP ${res.status || 'offline'}`;
+      return buildSimulatedMenuLog({ query, maxPrice, tag, includeFlashStash, fallbackReason: errMsg });
     }
 
     const rawItems = Array.isArray(res.data?.data?.items) ? res.data.data.items : [];
@@ -319,8 +436,7 @@ export const mcpEngine = {
           rating: Number(item.rating || 4.3),
           prepMins: 12,
           category: 'Live Swiggy',
-          emoji: MENU_ITEMS[idx % MENU_ITEMS.length].emoji,
-          bgClass: MENU_ITEMS[idx % MENU_ITEMS.length].bgClass,
+          imageUrl: item.imageUrl || MENU_ITEMS[idx % MENU_ITEMS.length].imageUrl,
           isLiveMcp: true
         })
       )

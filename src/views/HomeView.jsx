@@ -12,7 +12,6 @@ import {
 } from 'lucide-react';
 import { usePulse } from '../context/PulseContext';
 import { CONTEXT_MODES } from '../data/campusConfig';
-import { RESTAURANTS } from '../data/menuCatalog';
 import { normalizeFoodQuery } from '../services/pulseContextEngine';
 import SwiggyAddButton, { FssaiBadge } from '../components/common/SwiggyAddButton';
 import FoodImage from '../components/common/FoodImage';
@@ -131,7 +130,7 @@ export default function HomeView() {
     photoDropProof,
     openRestaurantMenu,
     restaurantStats,
-    liveRestaurants,
+    restaurants,
     searchQuery,
     setSearchQuery
   } = usePulse();
@@ -139,7 +138,7 @@ export default function HomeView() {
   const normalizedSearch = normalizeFoodQuery(searchQuery);
 
   const displayedRestaurants = useMemo(() => {
-    const source = liveRestaurants && liveRestaurants.length > 0 ? liveRestaurants : RESTAURANTS;
+    const source = restaurants || [];
     if (!normalizedSearch) return source;
     return source.filter((r) => {
       const restText = normalizeFoodQuery(
@@ -152,7 +151,7 @@ export default function HomeView() {
           normalizeFoodQuery(`${m.name} ${m.category} ${m.description}`).includes(normalizedSearch)
       );
     });
-  }, [liveRestaurants, normalizedSearch, catalog.menuItems]);
+  }, [restaurants, normalizedSearch, catalog.menuItems]);
 
   const filteredMenu = useMemo(() => {
     return catalog.menuItems.filter((item) => {

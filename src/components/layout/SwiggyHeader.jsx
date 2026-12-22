@@ -31,7 +31,9 @@ export default function SwiggyHeader() {
     setInspectorOpen,
     pricing,
     orders,
-    pods
+    pods,
+    activeAddress,
+    mcpAuth
   } = usePulse();
 
   const unlockedPods = pods.filter((p) => p.status === 'unlocked').length;
@@ -65,6 +67,14 @@ export default function SwiggyHeader() {
             <span className="font-display font-bold text-[13px] text-swiggy-charcoal group-hover:text-swiggy-orange transition-colors border-b border-swiggy-charcoal/60 group-hover:border-swiggy-orange pb-[1px]">
               {activeGate.shortName}
             </span>
+            {mcpAuth?.authenticated && activeAddress?.label && (
+              <span
+                className="hidden xl:inline text-[11px] font-medium text-emerald-700 bg-emerald-50 border border-emerald-200 px-1.5 py-0.5 rounded-full max-w-[140px] truncate"
+                title={`Saved Swiggy address: ${activeAddress.label}`}
+              >
+                {activeAddress.label}
+              </span>
+            )}
             <span className="text-swiggy-slate text-[12px]">·</span>
             <span className="text-[12px] font-bold text-swiggy-orange tabular-nums">
               {clockPreset.isLive ? clockPreset.shortLabel : `Demo · ${clockPreset.shortLabel}`}

@@ -94,6 +94,9 @@ export function PulseProvider({ children }) {
     endpoint: 'https://mcp.swiggy.com/food',
     expiresAt: null
   });
+  const [restaurants, setRestaurants] = useState(RESTAURANTS);
+  const [menuItems, setMenuItems] = useState(MENU_ITEMS);
+  const [activeAddress, setActiveAddress] = useState({ id: '', label: '' });
   const [liveRestaurants, setLiveRestaurants] = useState(null);
   const [liveMenuItems, setLiveMenuItems] = useState(null);
 
@@ -116,37 +119,64 @@ export function PulseProvider({ children }) {
     setMcpLogs((prev) => [...valid.reverse(), ...prev].slice(0, 60));
   }, []);
 
-  // Refresh Express MCP bridge health & OAuth status, then run live/fallback catalog + orders sync
+  // Hydrate real Swiggy MCP data on reload or right after OAuth login
+  const hydrateLiveSwiggyData = useCallback(async () => {
+    const addrRes = await mcpEngine.getAddresses();
+    if (addrRes?.logEntry) appendLogs(addrRes.logEntry);
+    const resolvedAddressId = addrRes?.addressId || '';
+    setActiveAddress({ id: resolvedAddressId, label: addrRes?.label || '' });
+
+    const [restRes, menuRes, ordersRes] = await Promise.all([
+      mcpEngine.searchRestaurants({ query: 'food', addressId: resolvedAddressId }),
+      mcpEngine.searchMenu({ query: 'biryani', addressId: resolvedAddressId, includeFlashStash: true }),
+      mcpEngine.syncFoodOrders({ addressId: resolvedAddressId, orderCount: 10 })
+    ]);
+
+    appendLogs(restRes?.logEntry, menuRes?.logEntry, ordersRes?.logEntry);
+
+    if (restRes?.source === 'LIVE' && Array.isArray(restRes.restaurants) && restRes.restaurants.length > 0) {
+      setRestaurants(restRes.restaurants);
+      setLiveRestaurants(restRes.restaurants);
+    } else {
+      setRestaurants(RESTAURANTS);
+      setLiveRestaurants(null);
+    }
+
+    if (menuRes?.source === 'LIVE' && Array.isArray(menuRes.items) && menuRes.items.length > 0) {
+      setMenuItems(menuRes.items);
+      setLiveMenuItems(menuRes.items);
+    } else {
+      setMenuItems(MENU_ITEMS);
+      setLiveMenuItems(null);
+    }
+
+    if (ordersRes?.source === 'LIVE' && Array.isArray(ordersRes.tasteDishes) && ordersRes.tasteDishes.length > 0) {
+      setUser((prev) => ({ ...prev, tasteMemoryDishes: ordersRes.tasteDishes }));
+    }
+  }, [appendLogs]);
+
+  // Refresh Express MCP bridge health & OAuth status, then run live hydration or fallback logs
   const hydrateMcpCatalog = useCallback(async () => {
     const health = await checkMcpHealth();
     setMcpAuth(health);
+
+    if (health.authenticated) {
+      await hydrateLiveSwiggyData();
+      return;
+    }
+
+    setRestaurants(RESTAURANTS);
+    setMenuItems(MENU_ITEMS);
+    setActiveAddress({ id: '', label: '' });
+    setLiveRestaurants(null);
+    setLiveMenuItems(null);
 
     const [restRes, menuRes] = await Promise.all([
       mcpEngine.searchRestaurants({ query: '', pincode: CAMPUS_INFO.pincode }),
       mcpEngine.searchMenu({ query: '', includeFlashStash: true })
     ]);
-
     appendLogs(restRes?.logEntry, menuRes?.logEntry);
-
-    if (restRes?.source === 'LIVE' && Array.isArray(restRes.restaurants) && restRes.restaurants.length > 0) {
-      setLiveRestaurants(restRes.restaurants);
-    } else {
-      setLiveRestaurants(null);
-    }
-    if (menuRes?.source === 'LIVE' && Array.isArray(menuRes.items) && menuRes.items.length > 0) {
-      setLiveMenuItems(menuRes.items);
-    } else {
-      setLiveMenuItems(null);
-    }
-
-    if (health.authenticated) {
-      const ordersRes = await mcpEngine.syncFoodOrders({ orderCount: 10 });
-      appendLogs(ordersRes?.logEntry);
-      if (ordersRes?.source === 'LIVE' && Array.isArray(ordersRes.tasteDishes) && ordersRes.tasteDishes.length > 0) {
-        setUser((prev) => ({ ...prev, tasteMemoryDishes: ordersRes.tasteDishes }));
-      }
-    }
-  }, [appendLogs]);
+  }, [appendLogs, hydrateLiveSwiggyData]);
 
   const connectSwiggyOAuth = useCallback(() => {
     const popup = window.open(
@@ -162,6 +192,9 @@ export function PulseProvider({ children }) {
   const disconnectSwiggyMcp = useCallback(async () => {
     await logoutSwiggyMcp();
     setMcpAuth((prev) => ({ ...prev, authenticated: false, mode: 'FALLBACK_MOCK', expiresAt: null }));
+    setRestaurants(RESTAURANTS);
+    setMenuItems(MENU_ITEMS);
+    setActiveAddress({ id: '', label: '' });
     setLiveRestaurants(null);
     setLiveMenuItems(null);
     showToast('Disconnected Swiggy Food MCP — using local VIT Chennai fallback', 'dark');
@@ -1228,6 +1261,9 @@ export function PulseProvider({ children }) {
     connectSwiggyOAuth,
     disconnectSwiggyMcp,
     hydrateMcpCatalog,
+    hydrateLiveSwiggyData,
+    restaurants,
+    activeAddress,
     liveRestaurants,
     liveMenuItems,
     mcpLogs,
@@ -1250,7 +1286,7 @@ export function PulseProvider({ children }) {
     loadFlagshipDemoCart,
     resetDemoState,
     catalog: {
-      menuItems: MENU_ITEMS,
+      menuItems,
       instamartProducts: INSTAMART_PRODUCTS
     }
   };

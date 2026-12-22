@@ -221,6 +221,10 @@ export function getAuthStatus() {
   };
 }
 
+export function clearTokenSession() {
+  tokenSession = null;
+}
+
 export async function revokeSession() {
   const token = tokenSession?.accessToken;
   tokenSession = null;

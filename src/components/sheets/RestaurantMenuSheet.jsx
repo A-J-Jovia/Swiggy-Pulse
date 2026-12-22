@@ -15,6 +15,7 @@ import BottomSheet from '../layout/BottomSheet';
 import FoodImage from '../common/FoodImage';
 import SwiggyAddButton, { FssaiBadge } from '../common/SwiggyAddButton';
 import { usePulse } from '../../context/PulseContext';
+import { mcpEngine } from '../../services/mcpEngine';
 
 function formatDormMetadata(item) {
   if (item.requiresGravyGuard) return 'Gravy Guard Recommended';
@@ -99,7 +100,9 @@ export default function RestaurantMenuSheet({ restaurant, onClose }) {
     restaurantStats,
     submitDishRating,
     addToCart,
-    mcpAuth
+    mcpAuth,
+    activeAddress,
+    appendLogs
   } = usePulse();
 
   const [vegOnly, setVegOnly] = useState(false);
@@ -108,39 +111,30 @@ export default function RestaurantMenuSheet({ restaurant, onClose }) {
   const [dropdownOpen, setDropdownOpen] = useState(false);
   const [liveItems, setLiveItems] = useState([]);
 
-  // Attempt live Swiggy MCP get_restaurant_menu merge when authenticated
+  // Fetch live Swiggy MCP get_restaurant_menu items when OAuth is connected
   useEffect(() => {
     if (!restaurant?.id || !mcpAuth?.authenticated) {
       setLiveItems([]);
       return;
     }
     let active = true;
-    fetch(`/api/mcp/menu?restaurantId=${encodeURIComponent(restaurant.id)}`)
-      .then((r) => (r.ok ? r.json() : null))
-      .then((json) => {
-        if (!active || !json?.ok) return;
-        const raw = json?.data?.items || json?.data?.categories?.flatMap((c) => c.items || []) || [];
-        const normalized = raw.slice(0, 6).map((it, i) => ({
-          id: String(it.menu_item_id || it.id || `live-menu-${i}`),
-          menu_item_id: it.menu_item_id,
-          restaurantId: restaurant.id,
-          restaurantName: restaurant.name,
-          name: it.name || 'Dish',
-          description: it.description || 'Fetched live from Swiggy Food MCP.',
-          price: Number(it.price || 99),
-          isVeg: Boolean(it.isVeg ?? true),
-          rating: Number(it.rating || 4.4),
-          dormReadyTags: ['single-sitting', 'zero-utensil'],
-          requiresGravyGuard: false,
-          isLiveMcp: true
-        }));
-        setLiveItems(normalized);
+    mcpEngine
+      .getRestaurantMenu({
+        restaurantId: restaurant.id,
+        addressId: activeAddress?.id || '',
+        restaurantName: restaurant.name
       })
-      .catch(() => {});
+      .then((res) => {
+        if (!active) return;
+        if (res?.logEntry) appendLogs(res.logEntry);
+        if (res?.source === 'LIVE' && Array.isArray(res.items)) {
+          setLiveItems(res.items);
+        }
+      });
     return () => {
       active = false;
     };
-  }, [restaurant?.id, restaurant?.name, mcpAuth?.authenticated]);
+  }, [restaurant?.id, restaurant?.name, mcpAuth?.authenticated, activeAddress?.id, appendLogs]);
 
   const baseDishes = useMemo(() => {
     const local = catalog.menuItems.filter((m) => m.restaurantId === restaurant?.id);
