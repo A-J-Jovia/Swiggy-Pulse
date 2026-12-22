@@ -3,7 +3,7 @@ export const DEFAULT_USER_PROFILE = {
   name: 'Arjun Menon',
   room: 'Hostel Block A · Room 214',
   email: 'arjun.m@vitstudent.ac.in',
-  isVerifiedStudent: true,
+  isVerifiedStudent: false,
   verificationMethod: 'local_ocr_token',
   campusId: 'VIT-CHN-CAMPUS-01',
   myFeeLimit: 25, // Personal fee ceiling (₹)

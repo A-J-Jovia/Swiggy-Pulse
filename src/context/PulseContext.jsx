@@ -8,7 +8,7 @@ import { FLASH_STASH_BAGS, MENU_ITEMS, INSTAMART_PRODUCTS } from '../data/menuCa
 import { INITIAL_PODS } from '../data/activePods';
 import { DEFAULT_USER_PROFILE } from '../data/userProfile';
 import { TRANSIT_STOPS } from '../data/transitStops';
-import { mcpEngine } from '../services/mcpEngine';
+import { mcpEngine, checkMcpHealth, logoutSwiggyMcp } from '../services/mcpEngine';
 import {
   resolveActiveGate,
   calculateCartPricing,
@@ -46,6 +46,10 @@ export function PulseProvider({ children }) {
   const [cart, setCart] = useState(() => persisted?.cart || []);
   const [orders, setOrders] = useState(() => persisted?.orders || []);
   const [tableBookings, setTableBookings] = useState(() => persisted?.tableBookings || []);
+  const [rsvpEventIds, setRsvpEventIds] = useState(() => persisted?.rsvpEventIds || []);
+  const [paymentRail, setPaymentRail] = useState(persisted?.paymentRail || 'wallet-lock'); // wallet-lock | card-hold | upi-pod-lock
+  const [simulateNoRealSwitch, setSimulateNoRealSwitch] = useState(false);
+  const [simulatePriceChange, setSimulatePriceChange] = useState(false);
   const [selectedStopId, setSelectedStopId] = useState(TRANSIT_STOPS[0].id);
   const [transitArmed, setTransitArmed] = useState(false);
 
@@ -58,11 +62,18 @@ export function PulseProvider({ children }) {
   const [offlineQueued, setOfflineQueued] = useState(false);
 
   const [activeSceneId, setActiveSceneId] = useState(null);
+  const [mcpAuth, setMcpAuth] = useState({
+    bridgeOnline: false,
+    authenticated: false,
+    mode: 'FALLBACK_MOCK',
+    endpoint: 'https://mcp.swiggy.com/food',
+    expiresAt: null
+  });
+  const [liveRestaurants, setLiveRestaurants] = useState(null);
+  const [liveMenuItems, setLiveMenuItems] = useState(null);
 
   const [mcpLogs, setMcpLogs] = useState(() => [
-    mcpEngine.gateGeofenceResolve({ time24: '21:35', hour: 21 }),
-    mcpEngine.searchRestaurants({ query: '', pincode: CAMPUS_INFO.pincode }),
-    mcpEngine.searchMenu({ query: '', includeFlashStash: true })
+    mcpEngine.gateGeofenceResolve({ time24: '21:35', hour: 21 })
   ]);
 
   const toastTimerRef = useRef(null);
@@ -77,6 +88,78 @@ export function PulseProvider({ children }) {
     const valid = entries.filter(Boolean);
     if (!valid.length) return;
     setMcpLogs((prev) => [...valid.reverse(), ...prev].slice(0, 60));
+  }, []);
+
+  // Refresh Express MCP bridge health & OAuth status, then run live/fallback catalog + orders sync
+  const hydrateMcpCatalog = useCallback(async () => {
+    const health = await checkMcpHealth();
+    setMcpAuth(health);
+
+    const [restRes, menuRes] = await Promise.all([
+      mcpEngine.searchRestaurants({ query: '', pincode: CAMPUS_INFO.pincode }),
+      mcpEngine.searchMenu({ query: '', includeFlashStash: true })
+    ]);
+
+    appendLogs(restRes?.logEntry, menuRes?.logEntry);
+
+    if (restRes?.source === 'LIVE' && Array.isArray(restRes.restaurants) && restRes.restaurants.length > 0) {
+      setLiveRestaurants(restRes.restaurants);
+    } else {
+      setLiveRestaurants(null);
+    }
+    if (menuRes?.source === 'LIVE' && Array.isArray(menuRes.items) && menuRes.items.length > 0) {
+      setLiveMenuItems(menuRes.items);
+    } else {
+      setLiveMenuItems(null);
+    }
+
+    if (health.authenticated) {
+      const ordersRes = await mcpEngine.syncFoodOrders({ orderCount: 10 });
+      appendLogs(ordersRes?.logEntry);
+      if (ordersRes?.source === 'LIVE' && Array.isArray(ordersRes.tasteDishes) && ordersRes.tasteDishes.length > 0) {
+        setUser((prev) => ({ ...prev, tasteMemoryDishes: ordersRes.tasteDishes }));
+      }
+    }
+  }, [appendLogs]);
+
+  const connectSwiggyOAuth = useCallback(() => {
+    const popup = window.open(
+      '/api/auth/login',
+      'swiggy_mcp_oauth',
+      'width=480,height=680,menubar=no,toolbar=no,status=no'
+    );
+    if (!popup) {
+      window.location.href = '/api/auth/login';
+    }
+  }, []);
+
+  const disconnectSwiggyMcp = useCallback(async () => {
+    await logoutSwiggyMcp();
+    setMcpAuth((prev) => ({ ...prev, authenticated: false, mode: 'FALLBACK_MOCK', expiresAt: null }));
+    setLiveRestaurants(null);
+    setLiveMenuItems(null);
+    showToast('Disconnected Swiggy Food MCP — using local VIT Chennai fallback', 'dark');
+  }, [showToast]);
+
+  // Initial MCP health + catalog hydration + OAuth popup/redirect completion listener
+  useEffect(() => {
+    hydrateMcpCatalog();
+
+    const params = new URLSearchParams(window.location.search);
+    if (params.get('swiggy_auth') === 'success') {
+      showToast('Connected to live Swiggy Food MCP!', 'green');
+      window.history.replaceState({}, '', window.location.pathname);
+    }
+
+    const onMessage = (e) => {
+      if (e?.data?.type === 'SWIGGY_MCP_AUTH_SUCCESS') {
+        showToast('Swiggy OAuth complete — syncing live restaurants & orders!', 'green');
+        hydrateMcpCatalog();
+      }
+    };
+    window.addEventListener('message', onMessage);
+    return () => window.removeEventListener('message', onMessage);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   const clockPreset = useMemo(
@@ -115,9 +198,11 @@ export function PulseProvider({ children }) {
       flashStashBags,
       cart,
       orders,
-      tableBookings
+      tableBookings,
+      rsvpEventIds,
+      paymentRail
     });
-  }, [contextMode, clockPresetId, user, pods, selectedPodId, flashStashBags, cart, orders, tableBookings]);
+  }, [contextMode, clockPresetId, user, pods, selectedPodId, flashStashBags, cart, orders, tableBookings, rsvpEventIds, paymentRail]);
 
   // Cross-tab BroadcastChannel + localStorage live sync (Focus-Pods & Flash-Stash stock)
   useEffect(() => {
@@ -207,30 +292,32 @@ export function PulseProvider({ children }) {
     (item, options = {}) => {
       const { source = 'food', skipStashDecrement = false } = options;
 
+      let nextCountSnapshot = 0;
+      let nextSubtotalSnapshot = 0;
       setCart((prev) => {
         const existing = prev.find((i) => i.id === item.id);
         const nextCart = existing
           ? prev.map((i) => (i.id === item.id ? { ...i, qty: i.qty + 1 } : i))
           : [...prev, { ...item, qty: 1, source }];
 
-        const nextSubtotal = nextCart.reduce((s, e) => s + e.price * e.qty, 0);
-        const nextCount = nextCart.reduce((s, e) => s + e.qty, 0);
-
-        if (source === 'instamart') {
-          appendLogs(mcpEngine.updateInstamartCart({ product: item, qty: 1, podId: selectedPodId }));
-        } else {
-          appendLogs(
-            mcpEngine.updateFoodCart({
-              action: 'add',
-              item,
-              cartCount: nextCount,
-              cartSubtotal: nextSubtotal,
-              podId: selectedPodId
-            })
-          );
-        }
+        nextSubtotalSnapshot = nextCart.reduce((s, e) => s + e.price * e.qty, 0);
+        nextCountSnapshot = nextCart.reduce((s, e) => s + e.qty, 0);
         return nextCart;
       });
+
+      if (source === 'instamart') {
+        appendLogs(mcpEngine.updateInstamartCart({ product: item, qty: 1, podId: selectedPodId }));
+      } else {
+        mcpEngine
+          .updateFoodCart({
+            action: 'add',
+            item,
+            cartCount: nextCountSnapshot || 1,
+            cartSubtotal: nextSubtotalSnapshot || item.price,
+            podId: selectedPodId
+          })
+          .then((res) => appendLogs(res?.logEntry));
+      }
 
       if (item.isFlashStash && !skipStashDecrement) {
         setFlashStashBags((prev) => {
@@ -290,15 +377,15 @@ export function PulseProvider({ children }) {
           .map((i) => (i.id === itemId ? { ...i, qty: i.qty - 1 } : i))
           .filter((i) => i.qty > 0);
         if (target) {
-          appendLogs(
-            mcpEngine.updateFoodCart({
+          mcpEngine
+            .updateFoodCart({
               action: 'remove',
               item: target,
               cartCount: next.reduce((s, e) => s + e.qty, 0),
               cartSubtotal: next.reduce((s, e) => s + e.price * e.qty, 0),
               podId: selectedPodId
             })
-          );
+            .then((res) => appendLogs(res?.logEntry));
         }
         return next;
       });
@@ -358,10 +445,12 @@ export function PulseProvider({ children }) {
   const simulatePeerJoinPod = useCallback(
     (podId = 'pod-block-a') => {
       const peerNames = ['Sneha (A-407)', 'Raghav (A-218)', 'Priya (A-301)', 'Tanmay (A-114)'];
+      let joinedInfo = null;
       setPods((prev) => {
         const updated = prev.map((p) => {
           if (p.id !== podId || p.joinedCount >= p.maxCapacity) return p;
           const nextCount = p.joinedCount + 1;
+          joinedInfo = { nextCount, targetCount: p.targetCount, blockName: p.blockName };
           const peer = peerNames[p.participants.length % peerNames.length];
           return {
             ...p,
@@ -391,9 +480,38 @@ export function PulseProvider({ children }) {
           response: { pod_id: podId, synced_tabs: true, fee_recalculated: true }
         })
       );
-      showToast('Another student joined the pod — ₹0 delivery unlocked!', 'green');
+      if (!joinedInfo) {
+        showToast('Pod is already at full capacity', 'dark');
+      } else if (joinedInfo.nextCount < joinedInfo.targetCount) {
+        const remaining = joinedInfo.targetCount - joinedInfo.nextCount;
+        showToast(
+          `Peer joined (${joinedInfo.nextCount}/${joinedInfo.targetCount}) — ${remaining} more for ₹0 fee`,
+          'orange'
+        );
+      } else {
+        showToast('₹0 delivery unlocked!', 'green');
+      }
     },
     [appendLogs, showToast]
+  );
+
+  // Toggle RSVP for Swiggy Scenes events (persisted locally)
+  const toggleSceneRsvp = useCallback(
+    (ev) => {
+      const exists = rsvpEventIds.includes(ev.id);
+      const next = exists ? rsvpEventIds.filter((id) => id !== ev.id) : [...rsvpEventIds, ev.id];
+      setRsvpEventIds(next);
+      appendLogs(
+        mcpEngine.customLocalEvent({
+          tool: 'scenes_rsvp_updated',
+          note: `${exists ? 'Removed RSVP for' : 'Marked Going to'} ${ev.title}`,
+          request: { event_id: ev.id, title: ev.title, status: exists ? 'REMOVED' : 'GOING' },
+          response: { event_id: ev.id, going: !exists, total_rsvps: next.length }
+        })
+      );
+      showToast(exists ? `RSVP removed for ${ev.title}` : `Going to ${ev.title} ✓`, exists ? 'dark' : 'green');
+    },
+    [appendLogs, rsvpEventIds, showToast]
   );
 
   // Deadline Screen trigger
@@ -572,14 +690,13 @@ export function PulseProvider({ children }) {
           ? intent.dietaryTag
           : null;
 
-        logs.push(
-          mcpEngine.searchMenu({
-            query: '',
-            maxPrice: intent.maxBudget,
-            tag: allowedFilter,
-            includeFlashStash: true
-          })
-        );
+        const menuRes = await mcpEngine.searchMenu({
+          query: '',
+          maxPrice: intent.maxBudget,
+          tag: allowedFilter,
+          includeFlashStash: true
+        });
+        logs.push(menuRes?.logEntry);
 
         if (intent.dietaryTag === 'low-gi' || intent.messSkipped) {
           logs.push(mcpEngine.searchProducts({ query: intent.dietaryTag === 'low-gi' ? 'ors' : 'yogurt' }));
@@ -647,16 +764,19 @@ export function PulseProvider({ children }) {
     }));
     setCart([{ ...flagshipBag, isFlashStash: true, qty: 1, source: 'food' }]);
 
-    appendLogs(
-      mcpEngine.gateGeofenceResolve({ time24: '21:35', hour: 21 }),
-      mcpEngine.messSkipRebate({ messName: CAMPUS_INFO.messName, amount: 30, active: true }),
-      mcpEngine.updateFoodCart({
+    mcpEngine
+      .updateFoodCart({
         action: 'add',
         item: flagshipBag,
         cartCount: 1,
         cartSubtotal: flagshipBag.price,
         podId: 'pod-block-a'
-      }),
+      })
+      .then((res) => appendLogs(res?.logEntry));
+
+    appendLogs(
+      mcpEngine.gateGeofenceResolve({ time24: '21:35', hour: 21 }),
+      mcpEngine.messSkipRebate({ messName: CAMPUS_INFO.messName, amount: 30, active: true }),
       mcpEngine.walletLock({ phase: 'AUTHORIZE', maxAuthAmount: 89, balance: user.swiggyMoneyBalance })
     );
 
@@ -674,6 +794,10 @@ export function PulseProvider({ children }) {
     setCart([]);
     setOrders([]);
     setTableBookings([]);
+    setRsvpEventIds([]);
+    setPaymentRail('wallet-lock');
+    setSimulateNoRealSwitch(false);
+    setSimulatePriceChange(false);
     setClockPresetId('exam');
     setContextMode('hostel');
     setDormFilter('all');
@@ -770,6 +894,14 @@ export function PulseProvider({ children }) {
     pricing,
     orders,
     tableBookings,
+    rsvpEventIds,
+    toggleSceneRsvp,
+    paymentRail,
+    setPaymentRail,
+    simulateNoRealSwitch,
+    setSimulateNoRealSwitch,
+    simulatePriceChange,
+    setSimulatePriceChange,
     selectedStopId,
     setSelectedStopId,
     transitArmed,
@@ -787,6 +919,12 @@ export function PulseProvider({ children }) {
     setPhotoDropProof,
     offlineQueued,
     setOfflineQueued,
+    mcpAuth,
+    connectSwiggyOAuth,
+    disconnectSwiggyMcp,
+    hydrateMcpCatalog,
+    liveRestaurants,
+    liveMenuItems,
     mcpLogs,
     appendLogs,
     clearLogs,

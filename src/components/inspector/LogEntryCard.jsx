@@ -11,6 +11,7 @@ const SERVER_BADGE_COLORS = {
 };
 
 function getLayerBadgeStyle(layer) {
+  if (layer === 'SWIGGY-MCP-LIVE') return 'bg-emerald-500/25 text-emerald-200 border-emerald-400/50';
   if (layer === 'AI-GEMINI') return 'bg-cyan-500/20 text-cyan-200 border-cyan-400/40';
   if (layer === 'AI-FALLBACK') return 'bg-amber-500/20 text-amber-200 border-amber-400/40';
   if (layer === 'MCP') return 'bg-emerald-500/15 text-emerald-300 border-emerald-400/30';
@@ -76,11 +77,13 @@ export default function LogEntryCard({ entry, defaultExpanded = false }) {
           <span className="font-mono text-[11.5px] font-medium text-white truncate">{entry.tool}()</span>
           <span
             className={`text-[9px] font-mono font-bold px-1.5 py-0.5 rounded ${
-              entry.status === 'WARN' || entry.status === 'FALLBACK'
+              entry.status === 'WARN' || entry.status === 'FALLBACK' || entry.status === 'SIMULATED'
                 ? 'bg-amber-500/20 text-amber-300'
-                : entry.status === 'LIVE'
-                  ? 'bg-cyan-500/20 text-cyan-200'
-                  : 'bg-swiggy-green/20 text-swiggy-green'
+                : entry.status === 'LIVE' && entry.layer === 'SWIGGY-MCP-LIVE'
+                  ? 'bg-emerald-500/25 text-emerald-200 border border-emerald-400/40'
+                  : entry.status === 'LIVE'
+                    ? 'bg-cyan-500/20 text-cyan-200'
+                    : 'bg-swiggy-green/20 text-swiggy-green'
             }`}
           >
             {entry.status}

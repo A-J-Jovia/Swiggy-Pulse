@@ -12,7 +12,9 @@ import {
   Wifi,
   Clapperboard,
   ChevronDown,
-  ChevronUp
+  ChevronUp,
+  PlugZap,
+  LogOut
 } from 'lucide-react';
 import { usePulse } from '../../context/PulseContext';
 import { DEMO_CLOCK_PRESETS } from '../../data/campusConfig';
@@ -53,7 +55,10 @@ export default function McpInspectorPanel() {
     setInspectorOpen,
     activeSceneId,
     runDemoScene,
-    osrmStatus
+    osrmStatus,
+    mcpAuth,
+    connectSwiggyOAuth,
+    disconnectSwiggyMcp
   } = usePulse();
 
   const [serverFilter, setServerFilter] = useState('all');
@@ -64,7 +69,8 @@ export default function McpInspectorPanel() {
     return mcpLogs.filter((l) => l.server === serverFilter);
   }, [mcpLogs, serverFilter]);
 
-  const mcpCount = mcpLogs.filter((l) => l.layer === 'MCP').length;
+  const mcpCount = mcpLogs.filter((l) => l.layer === 'MCP' || l.layer === 'SWIGGY-MCP-LIVE').length;
+  const liveMcpCount = mcpLogs.filter((l) => l.layer === 'SWIGGY-MCP-LIVE').length;
   const aiCount = mcpLogs.filter((l) => l.layer === 'AI-GEMINI' || l.layer === 'AI-FALLBACK').length;
   const localCount = mcpLogs.filter((l) => l.layer === 'PULSE-LOCAL').length;
 
@@ -97,10 +103,61 @@ export default function McpInspectorPanel() {
         </button>
       </div>
 
+      {/* Swiggy Food MCP OAuth Connection Bar */}
+      <div className="px-3.5 py-2 bg-[#161A28] border-b border-white/10 shrink-0 flex items-center justify-between gap-2">
+        <button
+          onClick={mcpAuth?.authenticated ? disconnectSwiggyMcp : connectSwiggyOAuth}
+          className={`flex-1 min-w-0 px-2.5 py-1.5 rounded-xl border text-[10.5px] font-display font-bold flex items-center justify-center gap-1.5 transition-colors ${
+            mcpAuth?.authenticated
+              ? 'bg-emerald-500/15 border-emerald-400/40 text-emerald-300 hover:bg-emerald-500/25'
+              : 'bg-amber-500/15 border-amber-400/40 text-amber-200 hover:bg-swiggy-orange hover:border-swiggy-orange hover:text-white'
+          }`}
+          title={
+            mcpAuth?.authenticated
+              ? 'Connected to https://mcp.swiggy.com/food via OAuth 2.1 PKCE — click to disconnect'
+              : 'Start Swiggy OAuth 2.1 PKCE login (phone + OTP)'
+          }
+        >
+          {mcpAuth?.authenticated ? (
+            <>
+              <span className="w-2 h-2 rounded-full bg-emerald-400 shrink-0" />
+              <span className="truncate">LIVE: Swiggy Food MCP</span>
+            </>
+          ) : (
+            <>
+              <PlugZap className="w-3.5 h-3.5 shrink-0" />
+              <span className="truncate">SIM: Local Fallback (Click to Connect)</span>
+            </>
+          )}
+        </button>
+
+        {mcpAuth?.authenticated ? (
+          <button
+            onClick={disconnectSwiggyMcp}
+            className="px-2 py-1.5 rounded-xl bg-white/5 hover:bg-red-500/20 border border-white/10 text-white/70 hover:text-red-200 text-[10px] font-bold flex items-center gap-1 shrink-0 transition-colors"
+            title="Disconnect Swiggy OAuth"
+          >
+            <LogOut className="w-3 h-3" />
+          </button>
+        ) : (
+          <button
+            onClick={connectSwiggyOAuth}
+            className="px-2.5 py-1.5 rounded-xl bg-swiggy-orange hover:bg-[#e57012] text-white text-[10px] font-bold shrink-0 transition-colors"
+          >
+            Connect
+          </button>
+        )}
+      </div>
+
       {/* Live Data & API Status Strip */}
       <div className="px-3.5 py-2 bg-[#1A1E2E] border-b border-white/10 shrink-0">
-        <div className="text-[9px] font-bold uppercase tracking-wider text-white/45 mb-1.5">
-          Live Data & API Status
+        <div className="flex items-center justify-between mb-1.5">
+          <div className="text-[9px] font-bold uppercase tracking-wider text-white/45">
+            Live Data & API Status
+          </div>
+          <span className="text-[8.5px] font-mono text-white/45">
+            {mcpAuth?.bridgeOnline ? 'Bridge :4000 UP' : 'Bridge :4000 OFFLINE'}
+          </span>
         </div>
         <div className="grid grid-cols-2 gap-1.5 text-[9.5px] font-mono">
           <div className="px-2 py-1 rounded-lg bg-white/5 border border-white/10 flex items-center gap-1.5 min-w-0">
@@ -117,11 +174,19 @@ export default function McpInspectorPanel() {
           <div className="px-2 py-1 rounded-lg bg-white/5 border border-white/10 flex items-center gap-1.5 min-w-0">
             <span
               className={`w-1.5 h-1.5 rounded-full shrink-0 ${
-                osrmStatus === 'deterministic-fallback' ? 'bg-amber-400' : 'bg-swiggy-green'
+                osrmStatus === 'osrm-live'
+                  ? 'bg-swiggy-green'
+                  : osrmStatus === 'deterministic-fallback'
+                    ? 'bg-amber-400'
+                    : 'bg-sky-400'
               }`}
             />
             <span className="truncate text-white/85">
-              {osrmStatus === 'deterministic-fallback' ? 'LOCAL: OSM Fallback' : 'LIVE: OSM + OSRM'}
+              {osrmStatus === 'osrm-live'
+                ? 'LIVE: OSM + OSRM'
+                : osrmStatus === 'deterministic-fallback'
+                  ? 'LOCAL: OSM Fallback'
+                  : 'READY: OSM + OSRM'}
             </span>
           </div>
 
@@ -131,8 +196,14 @@ export default function McpInspectorPanel() {
           </div>
 
           <div className="px-2 py-1 rounded-lg bg-white/5 border border-white/10 flex items-center gap-1.5 min-w-0">
-            <span className="w-1.5 h-1.5 rounded-full bg-swiggy-orange shrink-0" />
-            <span className="truncate text-white/85">SIM: Builders MCP</span>
+            <span
+              className={`w-1.5 h-1.5 rounded-full shrink-0 ${
+                mcpAuth?.authenticated ? 'bg-emerald-400' : 'bg-amber-400'
+              }`}
+            />
+            <span className="truncate text-white/85">
+              {mcpAuth?.authenticated ? 'LIVE: Food MCP' : 'SIM: Builders MCP'}
+            </span>
           </div>
         </div>
       </div>
@@ -285,7 +356,7 @@ export default function McpInspectorPanel() {
           <div className="flex items-center gap-1.5">
             <span className="text-cyan-300">[AI] {aiCount}</span>
             <span>·</span>
-            <span className="text-emerald-300">[MCP] {mcpCount}</span>
+            <span className="text-emerald-300">[MCP] {mcpCount}{liveMcpCount > 0 ? ` (${liveMcpCount} live)` : ''}</span>
             <span>·</span>
             <span className="text-violet-300">[LOCAL] {localCount}</span>
           </div>
