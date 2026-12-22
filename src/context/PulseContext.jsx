@@ -1,6 +1,7 @@
 import React, { createContext, useContext, useState, useEffect, useMemo, useCallback, useRef } from 'react';
 import {
   DEMO_CLOCK_PRESETS,
+  getLiveClockPreset,
   PILOT_THRESHOLDS,
   CAMPUS_INFO
 } from '../data/campusConfig';
@@ -35,7 +36,8 @@ export function PulseProvider({ children }) {
 
   const [activeTab, setActiveTab] = useState('home'); // home | instamart | dineout | pods
   const [contextMode, setContextMode] = useState(persisted?.contextMode || 'hostel'); // hostel | transit | lab
-  const [clockPresetId, setClockPresetId] = useState(persisted?.clockPresetId || 'exam');
+  const [clockPresetId, setClockPresetId] = useState(persisted?.clockPresetId || 'live');
+  const [liveClockTick, setLiveClockTick] = useState(0);
   const [activeSheet, setActiveSheet] = useState(null); // null | { type, payload }
   const [inspectorOpen, setInspectorOpen] = useState(() =>
     typeof window !== 'undefined' ? window.innerWidth >= 1024 : true
@@ -46,7 +48,21 @@ export function PulseProvider({ children }) {
     ...(persisted?.user || {})
   }));
 
-  const [pods, setPods] = useState(() => persisted?.pods || INITIAL_PODS);
+  const [pods, setPods] = useState(() => {
+    const fallbackMap = {
+      'pod-block-a': 480,
+      'pod-block-c': 185,
+      'pod-library': 740
+    };
+    const source = Array.isArray(persisted?.pods) && persisted.pods.length ? persisted.pods : INITIAL_PODS;
+    return source.map((p) => {
+      const freshSecs = fallbackMap[p.id] ?? 900;
+      return {
+        ...p,
+        timeLeftSeconds: p.timeLeftSeconds > 0 ? p.timeLeftSeconds : freshSecs
+      };
+    });
+  });
   const [selectedPodId, setSelectedPodId] = useState(persisted?.selectedPodId || 'pod-block-a');
   const [flashStashBags, setFlashStashBags] = useState(() => persisted?.flashStashBags || FLASH_STASH_BAGS);
   const [cart, setCart] = useState(() => persisted?.cart || []);
@@ -62,6 +78,7 @@ export function PulseProvider({ children }) {
   const [transitArmed, setTransitArmed] = useState(false);
 
   const [dormFilter, setDormFilter] = useState('all'); // all | zero-utensil | single-sitting | low-gi | veg
+  const [searchQuery, setSearchQuery] = useState('');
   const [copilotResult, setCopilotResult] = useState(null);
   const [copilotLoading, setCopilotLoading] = useState(false);
   const [osrmStatus, setOsrmStatus] = useState('live-ready'); // live-ready | osrm-live | deterministic-fallback
@@ -80,9 +97,10 @@ export function PulseProvider({ children }) {
   const [liveRestaurants, setLiveRestaurants] = useState(null);
   const [liveMenuItems, setLiveMenuItems] = useState(null);
 
-  const [mcpLogs, setMcpLogs] = useState(() => [
-    mcpEngine.gateGeofenceResolve({ time24: '21:35', hour: 21 })
-  ]);
+  const [mcpLogs, setMcpLogs] = useState(() => {
+    const live = getLiveClockPreset();
+    return [mcpEngine.gateGeofenceResolve({ time24: live.time24, hour: live.hour })];
+  });
 
   const toastTimerRef = useRef(null);
 
@@ -170,10 +188,19 @@ export function PulseProvider({ children }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  const clockPreset = useMemo(
-    () => DEMO_CLOCK_PRESETS.find((p) => p.id === clockPresetId) || DEMO_CLOCK_PRESETS[2],
-    [clockPresetId]
-  );
+  // Refresh Live Now clock tick every minute
+  useEffect(() => {
+    const id = setInterval(() => setLiveClockTick((t) => t + 1), 60_000);
+    return () => clearInterval(id);
+  }, []);
+
+  const clockPreset = useMemo(() => {
+    if (clockPresetId === 'live') {
+      return getLiveClockPreset();
+    }
+    return DEMO_CLOCK_PRESETS.find((p) => p.id === clockPresetId) || DEMO_CLOCK_PRESETS[3];
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [clockPresetId, liveClockTick]);
 
   const activeGate = useMemo(() => resolveActiveGate(clockPreset.hour), [clockPreset.hour]);
   const isFlashStashWindow = clockPreset.hour >= 21 || clockPreset.hour < 1;
@@ -230,13 +257,13 @@ export function PulseProvider({ children }) {
     });
   }, [showToast]);
 
-  // Live ticking countdown for open Focus-Pods
+  // Live ticking countdown for open Focus-Pods (cleanly rolls over to next 15-min wave at 0:00)
   useEffect(() => {
     const id = setInterval(() => {
       setPods((prev) =>
         prev.map((p) => ({
           ...p,
-          timeLeftSeconds: p.timeLeftSeconds > 0 ? p.timeLeftSeconds - 1 : 0
+          timeLeftSeconds: p.timeLeftSeconds > 1 ? p.timeLeftSeconds - 1 : 900
         }))
       );
     }, 1000);
@@ -246,7 +273,10 @@ export function PulseProvider({ children }) {
   // Clock change handler
   const setDemoClock = useCallback(
     (presetId) => {
-      const preset = DEMO_CLOCK_PRESETS.find((p) => p.id === presetId);
+      const preset =
+        presetId === 'live'
+          ? getLiveClockPreset()
+          : DEMO_CLOCK_PRESETS.find((p) => p.id === presetId);
       if (!preset) return;
       setClockPresetId(presetId);
       if (preset.recommendedMode) {
@@ -254,7 +284,12 @@ export function PulseProvider({ children }) {
       }
       const gateLog = mcpEngine.gateGeofenceResolve({ time24: preset.time24, hour: preset.hour });
       appendLogs(gateLog);
-      showToast(`Demo clock set to ${preset.label} · Gate: ${resolveActiveGate(preset.hour).shortName}`, 'orange');
+      showToast(
+        preset.isLive
+          ? `Clock synced to Live Now (${preset.shortLabel}) · Gate: ${resolveActiveGate(preset.hour).shortName}`
+          : `Demo clock set to ${preset.label} · Gate: ${resolveActiveGate(preset.hour).shortName}`,
+        'orange'
+      );
     },
     [appendLogs, showToast]
   );
@@ -506,13 +541,87 @@ export function PulseProvider({ children }) {
     [appendLogs, showToast]
   );
 
+  // Leave a Focus-Pod (anti-gaming live fee recalculation + BroadcastChannel sync)
+  const leavePod = useCallback(
+    (podId) => {
+      const targetPod = pods.find((p) => p.id === podId);
+      if (!targetPod) return;
+
+      let remainingCount = targetPod.joinedCount;
+      let droppedBelowTarget = false;
+
+      setPods((prev) => {
+        const updated = prev.map((p) => {
+          if (p.id !== podId) return p;
+          const hadUser = p.participants.some((u) => u.id === user.id);
+          if (!hadUser) return p;
+          const nextParticipants = p.participants.filter((u) => u.id !== user.id);
+          const nextCount = Math.max(0, p.joinedCount - 1);
+          remainingCount = nextCount;
+          droppedBelowTarget = p.joinedCount >= p.targetCount && nextCount < p.targetCount;
+          return {
+            ...p,
+            participants: nextParticipants,
+            joinedCount: nextCount,
+            status: nextCount >= p.targetCount ? 'unlocked' : nextCount <= 2 ? 'off_peak' : 'open',
+            isLocked: nextCount >= p.targetCount
+          };
+        });
+        broadcastEvent('POD_UPDATED', { pods: updated });
+        return updated;
+      });
+
+      if (selectedPodId === podId) {
+        setSelectedPodId(null);
+      }
+
+      appendLogs(
+        mcpEngine.customLocalEvent({
+          tool: 'pod_left_fee_recalculated',
+          status: droppedBelowTarget ? 'WARN' : 'OK',
+          note: `Left ${targetPod.blockName} — remaining pod fees recalculated live`,
+          request: { pod_id: podId, user_id: user.id },
+          response: {
+            pod_id: podId,
+            remaining_count: remainingCount,
+            fee_recalculated: true,
+            dropped_below_target: droppedBelowTarget
+          }
+        })
+      );
+
+      showToast(`Left ${targetPod.blockName} · Remaining pod fees recalculated live`, 'orange');
+    },
+    [appendLogs, pods, selectedPodId, showToast, user.id]
+  );
+
   // Submit 1-tap dish rating (updates Taste Memory, campus reviews & speciality reorder score)
   const submitDishRating = useCallback(
     ({ restaurantId, dish, rating = 5, verdict = 'loved', comment = '', orderId = null }) => {
       if (!dish) return;
       const safeRating = Math.min(5, Math.max(1, Number(rating) || 5));
       const cleanComment = (comment || '').trim();
-      const targetRestId = restaurantId || dish.restaurantId || RESTAURANTS[0].id;
+
+      // Match by restaurantId first, or by restaurant name (handles Flash-Stash & live Swiggy MCP items)
+      const matchedById = restaurantId ? RESTAURANTS.find((r) => r.id === restaurantId) : null;
+      const dishRestName = (dish.restaurantName || '').toLowerCase();
+      const matchedByName =
+        !matchedById && dishRestName
+          ? RESTAURANTS.find(
+              (r) =>
+                dishRestName.includes(r.name.toLowerCase()) ||
+                r.name.toLowerCase().includes(dishRestName.split('·')[0].trim())
+            )
+          : null;
+
+      const targetRestId =
+        matchedById?.id ||
+        matchedByName?.id ||
+        restaurantId ||
+        dish.restaurantId ||
+        (dish.restaurantName
+          ? `live-${dish.restaurantName.toLowerCase().replace(/[^a-z0-9]+/g, '-').slice(0, 24)}`
+          : RESTAURANTS[0].id);
 
       // 1. Update personal Taste Memory
       setUser((prev) => {
@@ -542,24 +651,32 @@ export function PulseProvider({ children }) {
         };
       });
 
-      // 2. Append to restaurant's What's Good Here verified campus reviews
+      // 2. Append (or update if editing same orderId) in restaurant's What's Good Here verified campus reviews
       const newReview = {
-        id: `rev-${Date.now().toString(36)}`,
-        reviewer: `${user.name.split(' ')[0]} · Block A`,
+        id: orderId ? `rev-order-${orderId}` : `rev-${Date.now().toString(36)}`,
+        orderId: orderId || undefined,
+        studentName: user.name,
+        campusTag: user.room,
+        reviewer: `${user.name.split(' ')[0]} · ${(user.room || 'Block A').split('·')[0].trim()}`,
         dishId: dish.id,
         dishName: dish.name,
         rating: safeRating,
         verdict,
+        sentiment: verdict,
         comment:
           cleanComment ||
           (verdict === 'loved'
             ? `Rated ${safeRating}/5 stars — would reorder in next pod.`
             : `Rated ${safeRating}/5 stars — flagged as Meh for Taste Memory.`)
       };
-      setCampusReviews((prev) => ({
-        ...prev,
-        [targetRestId]: [newReview, ...(prev[targetRestId] || [])].slice(0, 8)
-      }));
+      setCampusReviews((prev) => {
+        const existing = prev[targetRestId] || [];
+        const filtered = orderId ? existing.filter((r) => r.orderId !== orderId && r.id !== newReview.id) : existing;
+        return {
+          ...prev,
+          [targetRestId]: [newReview, ...filtered].slice(0, 10)
+        };
+      });
 
       // 3. Update restaurant Campus Speciality reorder % live
       setRestaurantStats((prev) => {
@@ -581,30 +698,41 @@ export function PulseProvider({ children }) {
         };
       });
 
-      // 4. Mark order rated if submitted from PodsTrackerView
+      // 4. Mark order rated (storing written comment & stars for Edit support)
       if (orderId) {
         setOrders((prev) =>
           prev.map((o) =>
-            o.id === orderId ? { ...o, rated: true, userRating: safeRating, userVerdict: verdict } : o
+            o.id === orderId
+              ? {
+                  ...o,
+                  rated: true,
+                  userRating: safeRating,
+                  userVerdict: verdict,
+                  userComment: cleanComment
+                }
+              : o
           )
         );
       }
 
-      // 5. Log [PULSE-LOCAL] taste_memory_updated
+      // 5. Log [PULSE-LOCAL] verified_review_posted
       appendLogs(
         mcpEngine.customLocalEvent({
-          tool: 'taste_memory_updated',
-          note: `Rated "${dish.name}" ${safeRating}★ (${verdict === 'loved' ? 'Loved' : 'Meh'}) — updated Campus Speciality`,
+          tool: 'verified_review_posted',
+          note: `Posted ${safeRating}★ (${verdict === 'loved' ? 'Loved' : 'Meh'}) review for "${dish.name}" → synced to What's Good Here`,
           request: {
             restaurant_id: targetRestId,
+            restaurant_name: dish.restaurantName || matchedById?.name || matchedByName?.name || '',
             dish_id: dish.id,
+            dish_name: dish.name,
             rating: safeRating,
-            verdict,
+            sentiment: verdict,
+            comment: cleanComment || null,
             order_id: orderId
           },
           response: {
+            review_posted: true,
             taste_memory_updated: true,
-            campus_review_added: true,
             reorder_score_recomputed: true
           }
         })
@@ -612,12 +740,12 @@ export function PulseProvider({ children }) {
 
       showToast(
         verdict === 'loved'
-          ? `Saved ${safeRating}★ Loved review for ${dish.name}`
-          : `Saved ${safeRating}★ feedback for ${dish.name}`,
+          ? `Review posted (${safeRating}★ Loved) for ${dish.name}`
+          : `Review posted (${safeRating}★ Meh) for ${dish.name}`,
         verdict === 'loved' ? 'green' : 'orange'
       );
     },
-    [appendLogs, showToast, user.name]
+    [appendLogs, showToast, user.name, user.room]
   );
 
   // Flush QUEUED_OFFLINE orders cleanly when Dead-Zone / Offline mode is turned back OFF
@@ -848,13 +976,19 @@ export function PulseProvider({ children }) {
           ? intent.dietaryTag
           : null;
 
-        const menuRes = await mcpEngine.searchMenu({
-          query: '',
-          maxPrice: intent.maxBudget,
-          tag: allowedFilter,
-          includeFlashStash: true
-        });
-        logs.push(menuRes?.logEntry);
+        const [menuRes, restRes] = await Promise.all([
+          mcpEngine.searchMenu({
+            query: intent.keywords?.[0] || promptText,
+            maxPrice: intent.maxBudget,
+            tag: intent.keywords?.length ? null : allowedFilter,
+            includeFlashStash: true
+          }),
+          mcpEngine.searchRestaurants({
+            query: intent.keywords?.[0] || '',
+            pincode: CAMPUS_INFO.pincode
+          })
+        ]);
+        logs.push(menuRes?.logEntry, restRes?.logEntry);
 
         if (intent.dietaryTag === 'low-gi' || intent.messSkipped) {
           logs.push(mcpEngine.searchProducts({ query: intent.dietaryTag === 'low-gi' ? 'ors' : 'yogurt' }));
@@ -872,7 +1006,8 @@ export function PulseProvider({ children }) {
         }
 
         appendLogs(...logs);
-        if (allowedFilter) setDormFilter(allowedFilter);
+        if (allowedFilter && !intent.keywords?.length) setDormFilter(allowedFilter);
+        setSearchQuery(intent.keywords?.[0] || '');
 
         setCopilotResult({
           prompt: promptText,
@@ -891,9 +1026,11 @@ export function PulseProvider({ children }) {
 
         showToast(
           source === 'gemini'
-            ? 'Gemini 2.5 Flash parsed your context!'
-            : 'Campus Copilot orchestrated MCP tools locally!',
-          source === 'gemini' ? 'green' : 'orange'
+            ? 'Gemini 2.5 AI parsed your request!'
+            : pickedDish
+              ? `Found ${pickedDish.name} (₹${pickedDish.price})`
+              : 'Pulse AI updated your campus feed',
+          'green'
         );
       } finally {
         setCopilotLoading(false);
@@ -958,13 +1095,15 @@ export function PulseProvider({ children }) {
     setPaymentRail('wallet-lock');
     setSimulateNoRealSwitch(false);
     setSimulatePriceChange(false);
-    setClockPresetId('exam');
+    setClockPresetId('live');
     setContextMode('hostel');
     setDormFilter('all');
+    setSearchQuery('');
     setCopilotResult(null);
     setPhotoDropProof(null);
     setActiveSheet(null);
-    setMcpLogs([mcpEngine.gateGeofenceResolve({ time24: '21:35', hour: 21 })]);
+    const live = getLiveClockPreset();
+    setMcpLogs([mcpEngine.gateGeofenceResolve({ time24: live.time24, hour: live.hour })]);
     showToast('Demo state reset cleanly', 'dark');
   }, [showToast]);
 
@@ -1068,6 +1207,8 @@ export function PulseProvider({ children }) {
     setTransitArmed,
     dormFilter,
     setDormFilter,
+    searchQuery,
+    setSearchQuery,
     copilotResult,
     setCopilotResult,
     copilotLoading,
@@ -1099,6 +1240,7 @@ export function PulseProvider({ children }) {
     activateMessSkip,
     toggleMessSkip,
     joinPod,
+    leavePod,
     simulatePeerJoinPod,
     openDeadlineScreen,
     placeOrder,

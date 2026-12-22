@@ -7,11 +7,13 @@ import {
   Train,
   FlaskConical,
   Moon,
-  ChevronRight
+  ChevronRight,
+  X
 } from 'lucide-react';
 import { usePulse } from '../context/PulseContext';
 import { CONTEXT_MODES } from '../data/campusConfig';
 import { RESTAURANTS } from '../data/menuCatalog';
+import { normalizeFoodQuery } from '../services/pulseContextEngine';
 import SwiggyAddButton, { FssaiBadge } from '../components/common/SwiggyAddButton';
 import FoodImage from '../components/common/FoodImage';
 import CampusCopilotBar from '../components/features/CampusCopilotBar';
@@ -38,7 +40,7 @@ function formatDormMetadata(item) {
   return labels.join(' · ');
 }
 
-function DormReadyDishRow({ item }) {
+function DormReadyDishRow({ item, onOpenRestaurant }) {
   const [expanded, setExpanded] = useState(false);
   const desc = item.description || '';
   const isLong = desc.length > 74;
@@ -56,6 +58,17 @@ function DormReadyDishRow({ item }) {
         <h4 className="font-display font-bold text-[13.5px] text-swiggy-charcoal leading-snug">
           {item.name}
         </h4>
+
+        {item.restaurantName && (
+          <button
+            type="button"
+            onClick={() => onOpenRestaurant?.(item.restaurantId)}
+            className="text-[11px] font-medium text-swiggy-slate hover:text-swiggy-orange truncate flex items-center gap-1 max-w-full transition-colors"
+          >
+            <span className="truncate">By {item.restaurantName}</span>
+            <ChevronRight className="w-3 h-3 shrink-0" />
+          </button>
+        )}
 
         <div className="flex items-center gap-1.5 text-[11.5px] tabular-nums flex-wrap">
           <span className="font-display font-extrabold text-swiggy-charcoal">₹{item.price}</span>
@@ -118,19 +131,42 @@ export default function HomeView() {
     photoDropProof,
     openRestaurantMenu,
     restaurantStats,
-    liveRestaurants
+    liveRestaurants,
+    searchQuery,
+    setSearchQuery
   } = usePulse();
 
-  const displayedRestaurants =
-    liveRestaurants && liveRestaurants.length > 0 ? liveRestaurants : RESTAURANTS;
+  const normalizedSearch = normalizeFoodQuery(searchQuery);
+
+  const displayedRestaurants = useMemo(() => {
+    const source = liveRestaurants && liveRestaurants.length > 0 ? liveRestaurants : RESTAURANTS;
+    if (!normalizedSearch) return source;
+    return source.filter((r) => {
+      const restText = normalizeFoodQuery(
+        `${r.name} ${r.cuisine} ${r.area || ''} ${r.specialityName || ''}`
+      );
+      if (restText.includes(normalizedSearch)) return true;
+      return catalog.menuItems.some(
+        (m) =>
+          m.restaurantId === r.id &&
+          normalizeFoodQuery(`${m.name} ${m.category} ${m.description}`).includes(normalizedSearch)
+      );
+    });
+  }, [liveRestaurants, normalizedSearch, catalog.menuItems]);
 
   const filteredMenu = useMemo(() => {
     return catalog.menuItems.filter((item) => {
-      if (dormFilter === 'all') return true;
-      if (dormFilter === 'veg') return item.isVeg;
-      return item.dormReadyTags.includes(dormFilter);
+      if (dormFilter === 'veg' && !item.isVeg) return false;
+      if (dormFilter !== 'all' && dormFilter !== 'veg' && !item.dormReadyTags.includes(dormFilter)) {
+        return false;
+      }
+      if (!normalizedSearch) return true;
+      const hay = normalizeFoodQuery(
+        `${item.name} ${item.restaurantName} ${item.category} ${item.description}`
+      );
+      return hay.includes(normalizedSearch);
     });
-  }, [catalog.menuItems, dormFilter]);
+  }, [catalog.menuItems, dormFilter, normalizedSearch]);
 
   return (
     <div className="space-y-6 pb-8">
@@ -161,35 +197,54 @@ export default function HomeView() {
         </div>
       </div>
 
+      {/* Active Search Chip */}
+      {searchQuery.trim() && (
+        <div className="flex items-center justify-between gap-2 px-3.5 py-2 rounded-xl bg-[#FFF7F0] border border-[#FC8019]/30 text-[12px]">
+          <span className="text-[#282C3F]">
+            Results for <strong>&ldquo;{searchQuery.trim()}&rdquo;</strong>{' '}
+            <span className="text-[#686B78]">
+              ({displayedRestaurants.length} kitchens · {filteredMenu.length} dishes)
+            </span>
+          </span>
+          <button
+            type="button"
+            onClick={() => setSearchQuery('')}
+            className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-white border border-[#FC8019]/30 text-[#FC8019] text-[10.5px] font-bold hover:bg-[#FC8019] hover:text-white transition-colors"
+          >
+            <X className="w-3 h-3" /> Clear
+          </button>
+        </div>
+      )}
+
       {/* Mode-specific inline panel (only when Transit or Lab/Curfew selected) */}
       {contextMode === 'transit' && <TransitInterceptMap />}
 
       {contextMode === 'lab' && (
-        <div className="rounded-2xl bg-swiggy-charcoal text-white p-4 shadow-swiggy-card flex flex-wrap items-center justify-between gap-3">
+        <div className="rounded-2xl bg-gradient-to-r from-[#FFF8F2] to-[#FFFFFF] border border-[#FC8019]/35 text-[#282C3F] p-4 shadow-swiggy-card flex flex-wrap items-center justify-between gap-3">
           <div className="min-w-0">
-            <div className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-swiggy-green text-white text-[9.5px] font-bold uppercase">
+            <div className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-[#60B246] text-white text-[9.5px] font-bold uppercase">
               <Camera className="w-3 h-3" /> Zero-OTP Photo Drop
             </div>
-            <h3 className="font-display font-extrabold text-[15px] mt-1">
+            <h3 className="font-display font-extrabold text-[15px] mt-1 text-[#282C3F]">
               Phone-Free Lab &amp; Curfew Mode
             </h3>
-            <p className="text-[11px] text-white/75 mt-0.5">
-              Rider deposits sealed bag at <strong>{activeGate.shortName}</strong> desk with GPS + UTC photo proof.
+            <p className="text-[11px] text-[#686B78] mt-0.5">
+              Rider deposits sealed bag at <strong className="text-[#282C3F]">{activeGate.shortName}</strong> desk with GPS + UTC photo proof.
             </p>
           </div>
           <div className="flex items-center gap-2 shrink-0">
             <button
               onClick={() => setActiveSheet({ type: 'photo-drop' })}
-              className="px-3.5 py-2 rounded-xl bg-swiggy-orange hover:bg-[#e67012] font-display font-extrabold text-[11.5px] flex items-center gap-1.5"
+              className="px-3.5 py-2 rounded-xl bg-[#FC8019] hover:bg-[#e67012] text-white font-display font-extrabold text-[11.5px] flex items-center gap-1.5"
             >
               <Camera className="w-3.5 h-3.5" />
               {photoDropProof ? 'View Stamped Proof' : 'Simulate Drop'}
             </button>
             <button
               onClick={() => setActiveSheet({ type: 'gate-map' })}
-              className="px-3 py-2 rounded-xl bg-white/10 hover:bg-white/20 text-[11px] font-bold flex items-center gap-1"
+              className="px-3 py-2 rounded-xl bg-[#F2F2F5] hover:bg-[#E5E6EC] text-[#282C3F] text-[11px] font-bold flex items-center gap-1"
             >
-              <MapPin className="w-3.5 h-3.5" /> Gates
+              <MapPin className="w-3.5 h-3.5 text-[#FC8019]" /> Gates
             </button>
           </div>
         </div>
@@ -298,7 +353,14 @@ export default function HomeView() {
 
         <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5 items-stretch">
           {filteredMenu.map((item) => (
-            <DormReadyDishRow key={item.id} item={item} />
+            <DormReadyDishRow
+              key={item.id}
+              item={item}
+              onOpenRestaurant={(restaurantId) => {
+                const target = displayedRestaurants.find((r) => r.id === restaurantId);
+                if (target) openRestaurantMenu(target);
+              }}
+            />
           ))}
         </div>
       </section>

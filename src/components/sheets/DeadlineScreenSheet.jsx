@@ -144,20 +144,20 @@ export default function DeadlineScreenSheet({ payload, onClose }) {
       onClose={onClose}
     >
       <div className="space-y-3.5">
-        {/* Countdown header */}
-        <div className="rounded-2xl bg-swiggy-charcoal text-white p-3 flex items-center justify-between">
+        {/* Countdown header (warm Swiggy light card) */}
+        <div className="rounded-2xl bg-gradient-to-r from-[#FFF7F0] to-[#FFFFFF] border border-[#FC8019]/35 text-[#282C3F] p-3.5 flex items-center justify-between">
           <div>
-            <div className="flex items-center gap-1.5 text-[10.5px] font-bold uppercase tracking-wider text-swiggy-orange">
+            <div className="flex items-center gap-1.5 text-[10.5px] font-bold uppercase tracking-wider text-[#FC8019]">
               <AlarmClock className="w-3.5 h-3.5" />
               Dispatch Decision Window
             </div>
-            <p className="text-[11px] text-white/75 mt-0.5">
+            <p className="text-[11px] text-[#686B78] mt-0.5">
               Wallet-lock approved ₹{PILOT_THRESHOLDS.standaloneDeliveryFee} max fee — auto-cancels at 0:00 (₹0).
             </p>
           </div>
           <div
             className={`font-mono font-extrabold text-[22px] tabular-nums shrink-0 pl-2 ${
-              secondsLeft <= 20 ? 'text-red-400 animate-pulse' : 'text-swiggy-orange'
+              secondsLeft <= 20 ? 'text-red-600 animate-pulse' : 'text-[#FC8019]'
             }`}
           >
             {mins}:{String(secs).padStart(2, '0')}

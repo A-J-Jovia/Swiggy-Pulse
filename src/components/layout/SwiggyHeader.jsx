@@ -67,7 +67,7 @@ export default function SwiggyHeader() {
             </span>
             <span className="text-swiggy-slate text-[12px]">·</span>
             <span className="text-[12px] font-bold text-swiggy-orange tabular-nums">
-              {clockPreset.shortLabel}
+              {clockPreset.isLive ? clockPreset.shortLabel : `Demo · ${clockPreset.shortLabel}`}
             </span>
             <ChevronDown className="w-3.5 h-3.5 text-swiggy-slate shrink-0" />
           </button>

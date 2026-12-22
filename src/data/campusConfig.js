@@ -21,7 +21,43 @@ export const PILOT_THRESHOLDS = {
   activeTripSwitchFee: 18
 };
 
+export function getLiveClockPreset() {
+  const now = new Date();
+  const hour = now.getHours();
+  const minute = now.getMinutes();
+  const time24 = `${String(hour).padStart(2, '0')}:${String(minute).padStart(2, '0')}`;
+  const shortLabel = now.toLocaleTimeString('en-IN', {
+    hour: 'numeric',
+    minute: '2-digit',
+    hour12: true
+  });
+  return {
+    id: 'live',
+    label: `Live Now (${shortLabel})`,
+    shortLabel,
+    time24,
+    hour,
+    minute,
+    isLive: true,
+    periodTag: 'Real Clock',
+    recommendedMode: hour >= 22 || hour < 6 ? 'lab' : hour >= 16 && hour < 19 ? 'transit' : 'hostel',
+    description: 'Real browser local time · gate auto-resolved by current hour'
+  };
+}
+
 export const DEMO_CLOCK_PRESETS = [
+  {
+    id: 'live',
+    label: 'Live Now (Real Time)',
+    shortLabel: 'Live',
+    time24: '00:00',
+    hour: new Date().getHours(),
+    minute: new Date().getMinutes(),
+    isLive: true,
+    periodTag: 'Real Clock',
+    recommendedMode: null,
+    description: 'Uses your real local browser time'
+  },
   {
     id: 'lunch',
     label: '1:00 PM Lunch Rush',
@@ -29,6 +65,7 @@ export const DEMO_CLOCK_PRESETS = [
     time24: '13:00',
     hour: 13,
     minute: 0,
+    isLive: false,
     periodTag: 'Lunch Peak',
     recommendedMode: 'hostel',
     description: 'Hostel Block C Gate open · Regular lunch crowds'
@@ -40,6 +77,7 @@ export const DEMO_CLOCK_PRESETS = [
     time24: '17:30',
     hour: 17,
     minute: 30,
+    isLive: false,
     periodTag: 'Transit Window',
     recommendedMode: 'transit',
     description: 'Day-Scholar Transit Intercept live (4:30–7:00 PM)'
@@ -51,9 +89,10 @@ export const DEMO_CLOCK_PRESETS = [
     time24: '21:35',
     hour: 21,
     minute: 35,
+    isLive: false,
     periodTag: 'Flash-Stash Live',
     recommendedMode: 'hostel',
-    description: 'Flash-Stash open (9:30–11 PM) · Block A Pod closing in 8 min'
+    description: 'Flash-Stash open (9:30–11:30 PM) · Block A Pod closing in 8 min'
   },
   {
     id: 'curfew',
@@ -62,6 +101,7 @@ export const DEMO_CLOCK_PRESETS = [
     time24: '22:30',
     hour: 22,
     minute: 30,
+    isLive: false,
     periodTag: 'Curfew Active',
     recommendedMode: 'lab',
     description: 'Main Highway Gate security desk · Photo Drop required'

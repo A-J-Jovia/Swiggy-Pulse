@@ -171,15 +171,15 @@ export default function TransitInterceptMap() {
   return (
     <div className="space-y-2.5">
       <div className="rounded-2xl bg-swiggy-white border border-swiggy-charcoal/10 shadow-swiggy-card overflow-hidden">
-        <div className="px-3 py-2.5 bg-gradient-to-r from-[#282C3F] to-[#3A405A] text-white flex items-center justify-between gap-2">
+        <div className="px-3.5 py-3 bg-gradient-to-r from-[#FFF7F0] to-[#FFFFFF] border-b border-[#FC8019]/20 text-[#282C3F] flex items-center justify-between gap-2">
           <div>
-            <div className="flex items-center gap-1.5 font-display font-extrabold text-[13px]">
-              <Train className="w-4 h-4 text-swiggy-orange" />
+            <div className="flex items-center gap-1.5 font-display font-extrabold text-[13.5px]">
+              <Train className="w-4 h-4 text-[#FC8019]" />
               Day-Scholar Transit Intercept
             </div>
-            <p className="text-[10px] text-white/75">4:30–7:00 PM window · hold dispatch till exit</p>
+            <p className="text-[10.5px] text-[#686B78]">4:30–7:00 PM window · hold dispatch till exit</p>
           </div>
-          <span className="px-2 py-0.5 rounded bg-swiggy-green text-white text-[9px] font-bold uppercase">
+          <span className="px-2 py-0.5 rounded bg-[#60B246]/15 text-[#60B246] border border-[#60B246]/30 text-[9px] font-bold uppercase">
             OSRM
           </span>
         </div>

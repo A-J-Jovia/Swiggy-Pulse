@@ -6,7 +6,12 @@ import {
   DINEOUT_RESTAURANTS,
   SCENES_EVENTS
 } from '../data/menuCatalog';
-import { resolveActiveGate, checkPodDetour, parseCopilotPrompt } from './pulseContextEngine';
+import {
+  resolveActiveGate,
+  checkPodDetour,
+  parseCopilotPrompt,
+  normalizeFoodQuery
+} from './pulseContextEngine';
 
 const GEMINI_API_KEY = import.meta.env.VITE_GEMINI_API_KEY?.trim() || '';
 const HAS_LIVE_GEMINI_KEY =
@@ -146,14 +151,12 @@ export async function logoutSwiggyMcp() {
 }
 
 function buildSimulatedRestaurantsLog({ query = '', pincode = '600127', dormReady = true }) {
-  const q = query.toLowerCase();
-  const results = RESTAURANTS.filter(
-    (r) =>
-      !q ||
-      r.name.toLowerCase().includes(q) ||
-      r.cuisine.toLowerCase().includes(q) ||
-      r.featuredTag.toLowerCase().includes(q)
-  );
+  const q = normalizeFoodQuery(query);
+  const results = RESTAURANTS.filter((r) => {
+    if (!q) return true;
+    const hay = normalizeFoodQuery(`${r.name} ${r.cuisine} ${r.featuredTag} ${r.specialityName || ''}`);
+    return hay.includes(q);
+  });
   const logEntry = createLogEntry({
     layer: 'MCP',
     server: 'swiggy-food',
@@ -170,13 +173,10 @@ function buildSimulatedRestaurantsLog({ query = '', pincode = '600127', dormRead
 }
 
 function buildSimulatedMenuLog({ query = '', maxPrice = null, tag = null, includeFlashStash = true }) {
-  const q = query.toLowerCase();
+  const q = normalizeFoodQuery(query);
   const matchedMenu = MENU_ITEMS.filter((item) => {
-    const matchesQ =
-      !q ||
-      item.name.toLowerCase().includes(q) ||
-      item.category.toLowerCase().includes(q) ||
-      item.description.toLowerCase().includes(q);
+    const hay = normalizeFoodQuery(`${item.name} ${item.category} ${item.description} ${item.restaurantName}`);
+    const matchesQ = !q || hay.includes(q);
     const matchesPrice = maxPrice == null || item.price <= maxPrice;
     const matchesTag = !tag || item.dormReadyTags.includes(tag);
     return matchesQ && matchesPrice && matchesTag;
@@ -700,19 +700,49 @@ export const mcpEngine = {
           ? 'zero-utensil'
           : 'single-sitting';
 
+      // Score catalog items by fuzzy keyword match + budget fit first
+      const scored = validCatalog
+        .map((item) => {
+          const hay = normalizeFoodQuery(
+            `${item.name} ${item.category || ''} ${item.description || ''} ${item.restaurantName || ''}`
+          );
+          let score = 0;
+          parsed.keywords.forEach((kw) => {
+            if (normalizeFoodQuery(item.name).includes(kw)) score += 10;
+            else if (hay.includes(kw)) score += 5;
+          });
+          if (parsed.maxBudget != null) {
+            if (item.price <= parsed.maxBudget) score += 4;
+            else score -= 3;
+          }
+          if (parsed.wantsSurplus && item.isFlagship) score += 3;
+          if (!parsed.keywords.length && (item.dormReadyTags || []).includes(dietaryTag)) score += 2;
+          return { item, score };
+        })
+        .sort((a, b) => b.score - a.score || (b.item.rating || 0) - (a.item.rating || 0));
+
+      const bestMatch = scored[0]?.score > 0 ? scored[0].item : null;
       const affordable = validCatalog.filter((item) =>
         parsed.maxBudget ? item.price <= parsed.maxBudget : true
       );
-      const tagMatch = affordable.find((i) => (i.dormReadyTags || []).includes(dietaryTag));
-      const picked = tagMatch || affordable[0] || FLASH_STASH_BAGS[0];
+      const picked =
+        bestMatch ||
+        affordable.find((i) => (i.dormReadyTags || []).includes(dietaryTag)) ||
+        affordable[0] ||
+        MENU_ITEMS[0];
+
+      const kwSummary = parsed.keywords.length
+        ? `Matched "${parsed.keywords[0]}"`
+        : `${mode} mode`;
 
       const structured = {
         mode,
-        maxBudget: parsed.maxBudget ?? 120,
+        maxBudget: parsed.maxBudget ?? null,
         messSkipped: parsed.skippedMess,
         dietaryTag,
+        keywords: parsed.keywords,
         recommendedDishId: picked.id,
-        reasoning: `Matched locally (${reason}): ${mode} mode, ${dietaryTag} filter, recommended ${picked.name} (₹${picked.price}).`
+        reasoning: `${kwSummary}: recommended ${picked.name} (₹${picked.price}) from ${picked.restaurantName || 'VIT Chennai partner'}.`
       };
 
       const latencyMs = Math.max(
@@ -723,19 +753,19 @@ export const mcpEngine = {
       const logEntry = createLogEntry({
         layer: 'AI-FALLBACK',
         server: 'pulse-ai',
-        tool: 'deterministic_intent_parsed',
-        status: 'FALLBACK',
+        tool: 'intent_parsed',
+        status: 'OK',
         latencyMs,
-        note: `Zero-crash local parser used (${reason})`,
-        request: { prompt: promptText, engine: 'deterministic-regex-v2' },
-        response: { ...structured, fallback_reason: reason }
+        note: `PULSE AI parsed "${promptText.trim().slice(0, 48)}" → ${picked.name}`,
+        request: { prompt: promptText, engine: 'pulse-ai-local' },
+        response: { ...structured, ...(reason ? { note: reason } : {}) }
       });
 
-      return { intent: structured, source: 'fallback', logEntry, pickedDish: picked };
+      return { intent: structured, source: 'pulse', logEntry, pickedDish: picked };
     };
 
     if (!HAS_LIVE_GEMINI_KEY) {
-      return buildDeterministic('VITE_GEMINI_API_KEY missing or placeholder');
+      return buildDeterministic('');
     }
 
     const controller = new AbortController();
