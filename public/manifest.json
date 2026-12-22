@@ -1,0 +1,10 @@
+{
+  "name": "Swiggy Pulse",
+  "short_name": "Swiggy Pulse",
+  "description": "Context-Aware Campus Food Layer",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#FFFFFF",
+  "theme_color": "#FC8019",
+  "icons": []
+}
