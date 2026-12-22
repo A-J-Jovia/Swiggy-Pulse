@@ -5,7 +5,7 @@ import { usePulse } from '../context/PulseContext';
 import { mcpEngine } from '../services/mcpEngine';
 
 export default function DineoutScenesView() {
-  const { bookDineoutTable, tableBookings, appendLogs, showToast } = usePulse();
+  const { bookDineoutTable, tableBookings, appendLogs, rsvpEventIds, toggleSceneRsvp } = usePulse();
   const [selectedSlots, setSelectedSlots] = useState({});
 
   useEffect(() => {
@@ -142,15 +142,14 @@ export default function DineoutScenesView() {
                     ₹{ev.price}
                   </span>
                   <button
-                    onClick={() => {
-                      appendLogs(
-                        mcpEngine.discoverEvents({ maxPrice: ev.price })
-                      );
-                      showToast(`RSVP pass saved for ${ev.title}!`, 'orange');
-                    }}
-                    className="px-2.5 py-1 rounded-lg bg-swiggy-charcoal text-white text-[10px] font-bold hover:bg-swiggy-orange transition-colors"
+                    onClick={() => toggleSceneRsvp(ev)}
+                    className={`px-2.5 py-1 rounded-lg text-[10px] font-bold transition-colors ${
+                      rsvpEventIds.includes(ev.id)
+                        ? 'bg-swiggy-green text-white hover:bg-[#4e9738]'
+                        : 'bg-swiggy-charcoal text-white hover:bg-swiggy-orange'
+                    }`}
                   >
-                    Interested
+                    {rsvpEventIds.includes(ev.id) ? 'Going ✓' : 'Interested'}
                   </button>
                 </div>
               </div>

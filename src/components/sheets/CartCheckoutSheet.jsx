@@ -33,8 +33,30 @@ export default function CartCheckoutSheet({ onClose }) {
     placeOrder,
     setActiveSheet,
     offlineQueued,
-    contextMode
+    contextMode,
+    paymentRail,
+    setPaymentRail
   } = usePulse();
+
+  const paymentRails = [
+    {
+      id: 'wallet-lock',
+      label: 'Swiggy Money Wallet Lock',
+      note: 'Instant max hold, captures lower final fee'
+    },
+    {
+      id: 'card-hold',
+      label: 'Tokenized Card Pre-Auth',
+      note: 'Card hold, zero post-order refund'
+    },
+    {
+      id: 'upi-pod-lock',
+      label: 'UPI (Pay at Pod Lock)',
+      note: 'Standard UPI does not support pre-auth holds — pay confirmed fee at lock'
+    }
+  ];
+  const activeRail = paymentRails.find((r) => r.id === paymentRail) || paymentRails[0];
+  const maxFeeAuth = pricing.baseDeliveryFee === 0 ? 46 : pricing.totalFees;
 
   return (
     <BottomSheet
@@ -220,22 +242,48 @@ export default function CartCheckoutSheet({ onClose }) {
             </div>
           </div>
 
-          {/* Wallet-Lock Authorization Notice */}
-          <div className="rounded-2xl border border-swiggy-charcoal/15 bg-swiggy-white p-2.5 flex items-start gap-2">
-            <Lock className="w-4 h-4 text-swiggy-orange shrink-0 mt-0.5" />
-            <div className="text-[10.5px] leading-snug text-swiggy-slate">
-              <strong className="text-swiggy-charcoal">Swiggy Money Wallet-Lock:</strong>{' '}
-              {pricing.podUnlocked ? (
-                <>
-                  Approved <strong className="text-swiggy-charcoal tabular-nums">₹40 fee</strong> → Captured{' '}
-                  <strong className="text-swiggy-green tabular-nums">₹0 fee</strong> (no post-order refund wait). Balance: ₹{user.swiggyMoneyBalance}.
-                </>
-              ) : (
-                <>
-                  Authorises up to <strong className="text-swiggy-charcoal tabular-nums">₹{pricing.maxAuthAmount}</strong> and captures only{' '}
-                  <strong className="text-swiggy-green tabular-nums">₹{pricing.netPayable}</strong>. Balance: ₹{user.swiggyMoneyBalance}.
-                </>
-              )}
+          {/* Option-B Block-Max Payment & Rail Selector */}
+          <div className="rounded-2xl border border-swiggy-charcoal/15 bg-swiggy-white p-2.5 space-y-2">
+            <div className="flex items-start gap-2">
+              <Lock className="w-4 h-4 text-swiggy-orange shrink-0 mt-0.5" />
+              <div className="text-[10.5px] leading-snug text-swiggy-slate">
+                <strong className="text-swiggy-charcoal">{activeRail.label}:</strong>{' '}
+                {pricing.podUnlocked ? (
+                  <>
+                    Approved max <strong className="text-swiggy-charcoal tabular-nums">₹{pricing.maxAuthAmount}</strong> (incl. up to ₹{maxFeeAuth} fee) → Captured{' '}
+                    <strong className="text-swiggy-green tabular-nums">₹{pricing.netPayable}</strong> (₹{pricing.totalFees} fee). Balance: ₹{user.swiggyMoneyBalance}.
+                  </>
+                ) : (
+                  <>
+                    Authorises up to <strong className="text-swiggy-charcoal tabular-nums">₹{pricing.maxAuthAmount}</strong> and captures actual{' '}
+                    <strong className="text-swiggy-green tabular-nums">₹{pricing.netPayable}</strong> (₹{pricing.totalFees} fee). Balance: ₹{user.swiggyMoneyBalance}.
+                  </>
+                )}
+              </div>
+            </div>
+
+            <div className="space-y-1">
+              {paymentRails.map((rail) => {
+                const active = rail.id === paymentRail;
+                return (
+                  <button
+                    key={rail.id}
+                    type="button"
+                    onClick={() => setPaymentRail(rail.id)}
+                    className={`w-full px-2.5 py-1.5 rounded-xl border text-left transition-colors ${
+                      active
+                        ? 'bg-swiggy-orange/10 border-swiggy-orange text-swiggy-charcoal'
+                        : 'bg-swiggy-surface/60 border-transparent text-swiggy-slate hover:bg-swiggy-surface'
+                    }`}
+                  >
+                    <div className="flex items-center justify-between text-[10.5px] font-bold">
+                      <span>{rail.label}</span>
+                      {active && <span className="text-[9px] text-swiggy-orange uppercase">Selected</span>}
+                    </div>
+                    <div className="text-[9.5px] text-swiggy-slate leading-tight mt-0.5">{rail.note}</div>
+                  </button>
+                );
+              })}
             </div>
           </div>
 

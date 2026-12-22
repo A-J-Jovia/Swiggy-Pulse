@@ -2,9 +2,10 @@ import React from 'react';
 import { AlertTriangle, Truck, Users, CalendarClock } from 'lucide-react';
 import BottomSheet from '../layout/BottomSheet';
 import { usePulse } from '../../context/PulseContext';
+import { mcpEngine } from '../../services/mcpEngine';
 
 export default function OffPeakFallbackSheet({ onClose }) {
-  const { joinPod, setDemoClock, showToast } = usePulse();
+  const { joinPod, setSelectedPodId, setDemoClock, appendLogs, showToast } = usePulse();
 
   return (
     <BottomSheet
@@ -22,7 +23,16 @@ export default function OffPeakFallbackSheet({ onClose }) {
 
         <button
           onClick={() => {
-            showToast('Switched to regular solo delivery', 'dark');
+            setSelectedPodId(null);
+            appendLogs(
+              mcpEngine.customLocalEvent({
+                tool: 'off_peak_fallback_selected',
+                note: 'Detached underfilled pod and switched to standalone rider delivery (₹40 fee)',
+                request: { action: 'standalone_delivery' },
+                response: { pod_id: null, delivery_fee_inr: 40, mode: 'STANDALONE' }
+              })
+            );
+            showToast('Switched to standalone rider delivery (₹40 fee)', 'dark');
             onClose();
           }}
           className="w-full p-3 rounded-2xl border border-swiggy-charcoal/15 bg-swiggy-white hover:border-swiggy-orange text-left flex items-center gap-3"

@@ -38,8 +38,17 @@ export default function DesktopSidebar() {
     placeOrder,
     loadFlagshipDemoCart,
     setActiveSheet,
-    offlineQueued
+    offlineQueued,
+    paymentRail,
+    setPaymentRail
   } = usePulse();
+
+  const paymentRails = [
+    { id: 'wallet-lock', short: 'Wallet Lock', note: 'Instant max hold, captures lower final fee' },
+    { id: 'card-hold', short: 'Card Hold', note: 'Tokenized card pre-auth, zero refund wait' },
+    { id: 'upi-pod-lock', short: 'UPI at Lock', note: 'Standard UPI has no pre-auth hold — pay at lock' }
+  ];
+  const activeRail = paymentRails.find((r) => r.id === paymentRail) || paymentRails[0];
 
   const blockAPod = pods.find((p) => p.id === 'pod-block-a') || selectedPod || pods[0];
   const progressPct = Math.min(100, Math.round((blockAPod.joinedCount / blockAPod.targetCount) * 100));
@@ -257,14 +266,33 @@ export default function DesktopSidebar() {
               </div>
             </div>
 
-            {/* Wallet-Lock hint */}
-            <div className="flex items-start gap-1.5 text-[9.5px] text-swiggy-slate leading-snug">
-              <Lock className="w-3 h-3 text-swiggy-orange shrink-0 mt-0.5" />
-              <span>
-                {pricing.podUnlocked
-                  ? 'Wallet-Lock: Approved ₹40 → Captured ₹0 fee.'
-                  : `Wallet-Lock holds up to ₹${pricing.maxAuthAmount} max.`}
-              </span>
+            {/* Option-B Block-Max Payment Rail Selector */}
+            <div className="rounded-xl border border-swiggy-charcoal/12 bg-swiggy-surface/60 p-2 space-y-1.5">
+              <div className="flex items-start gap-1.5 text-[9.5px] text-swiggy-slate leading-snug">
+                <Lock className="w-3 h-3 text-swiggy-orange shrink-0 mt-0.5" />
+                <span>
+                  <strong className="text-swiggy-charcoal">
+                    Approved ₹{pricing.maxAuthAmount} → Captured ₹{pricing.netPayable}
+                  </strong>{' '}
+                  (₹{pricing.totalFees} fee). {activeRail.note}.
+                </span>
+              </div>
+              <div className="grid grid-cols-3 gap-1">
+                {paymentRails.map((rail) => (
+                  <button
+                    key={rail.id}
+                    type="button"
+                    onClick={() => setPaymentRail(rail.id)}
+                    className={`py-1 px-1 rounded-lg text-[9px] font-bold border transition-colors ${
+                      rail.id === paymentRail
+                        ? 'bg-swiggy-orange text-white border-swiggy-orange'
+                        : 'bg-white text-swiggy-charcoal border-swiggy-charcoal/10 hover:border-swiggy-orange/50'
+                    }`}
+                  >
+                    {rail.short}
+                  </button>
+                ))}
+              </div>
             </div>
 
             {/* CTAs */}

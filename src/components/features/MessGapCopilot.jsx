@@ -9,7 +9,7 @@ export default function MessGapCopilot() {
   const yogurt = catalog.instamartProducts.find((p) => p.id === 'im-greek-yogurt');
 
   const handleBundleAdd = () => {
-    if (gravySide) addToCart(gravySide, { source: 'food', bypassGravyGuard: true });
+    if (gravySide) addToCart(gravySide, { source: 'food' });
     if (yogurt) addToCart(yogurt, { source: 'instamart' });
   };
 

@@ -58,7 +58,11 @@ export default function McpInspectorPanel() {
     osrmStatus,
     mcpAuth,
     connectSwiggyOAuth,
-    disconnectSwiggyMcp
+    disconnectSwiggyMcp,
+    simulateNoRealSwitch,
+    setSimulateNoRealSwitch,
+    simulatePriceChange,
+    setSimulatePriceChange
   } = usePulse();
 
   const [serverFilter, setServerFilter] = useState('all');
@@ -330,6 +334,28 @@ export default function McpInspectorPanel() {
           {offlineQueued ? <WifiOff className="w-3 h-3" /> : <Wifi className="w-3 h-3" />}
           {offlineQueued ? 'Offline ON' : 'Dead-Zone'}
         </button>
+
+        {/* Judge demo switches for Locked Deadline Screen rules */}
+        <div className="w-full flex items-center gap-3 pt-1 text-[9.5px] font-mono text-white/75">
+          <label className="inline-flex items-center gap-1.5 cursor-pointer select-none">
+            <input
+              type="checkbox"
+              checked={simulateNoRealSwitch}
+              onChange={(e) => setSimulateNoRealSwitch(e.target.checked)}
+              className="accent-[#FC8019] rounded"
+            />
+            <span>No Real Switch</span>
+          </label>
+          <label className="inline-flex items-center gap-1.5 cursor-pointer select-none">
+            <input
+              type="checkbox"
+              checked={simulatePriceChange}
+              onChange={(e) => setSimulatePriceChange(e.target.checked)}
+              className="accent-[#FC8019] rounded"
+            />
+            <span>Simulate Price Change</span>
+          </label>
+        </div>
       </div>
 
       {/* Filter Bar & Counts */}
